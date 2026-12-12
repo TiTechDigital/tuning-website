@@ -6,6 +6,11 @@
     "build": "node tools/build.mjs",
     "optimize-model": "node tools/optimize-model.mjs"
   },
-  "dependencies": { "gsap": "^3.12.5", "three": "^0.187.0" },
-  "devDependencies": { "esbuild": "^0.25.0", "@gltf-transform/core": "^4", "@gltf-transform/extensions": "^4", "@gltf-transform/functions": "^4", "meshoptimizer": "^0.22.0", "sharp": "^0.33.0" }
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
 }

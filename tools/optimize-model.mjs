@@ -1,4 +1,5 @@
 // Usage: node tools/optimize-model.mjs <source.glb> <out.glb>
+// One-off tool (not needed for deploys): npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
 // Source GLB is authored at 1 unit = 100 m; this rescales to metres, gives the REAR light cluster its own material
 // (shared with the front lights in the source), merges draw calls by material, WebP-compresses textures (<=1024px),
 // quantizes + meshopt-compresses. Geometry/UVs/materials are otherwise untouched.
