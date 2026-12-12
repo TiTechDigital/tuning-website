@@ -31,7 +31,7 @@ vec3 ramp(float t){
 vec3 flame(vec2 frag,vec2 pos,float I,float seed){
  if(I<.004) return vec3(0.);
  vec2 d=(frag-pos)/uS; vec2 q=vec2(d.x,-d.y);          // q.y>0 : down / toward viewer
- float len=.30+I*.85;
+ float len=.22+I*.5;
  float along=q.y/len;
  float w=(.14+.75*clamp(along,0.,1.2))*(.5+I*.45);
  // turbulence advects away from nozzle
@@ -45,16 +45,16 @@ vec3 flame(vec2 frag,vec2 pos,float I,float seed){
  vec3 col=ramp(heat)*heat*2.1;
  // blue-white detonation flash at the nozzle
  float r=length(d);
- col+=vec3(.55,.7,1.)*exp(-r*r*160.)*I*.55;
- col+=vec3(1.,.9,.7)*exp(-r*r*30.)*I*.35;
+ col+=vec3(.55,.7,1.)*exp(-r*r*220.)*I*.25;
+ col+=vec3(1.,.9,.7)*exp(-r*r*40.)*I*.18;
  // light bloom
- col+=vec3(1.,.42,.1)*exp(-r*1.5)*I*.30;
+ col+=vec3(1.,.42,.1)*exp(-r*2.2)*I*.16;
  // sparks-ish speckle
  float sp=step(.985,noise(q*40.+vec2(seed,uT*20.)))*smoothstep(.2,.9,heat+.2)*I;
- col+=vec3(1.,.7,.2)*sp*.8;
+ col+=vec3(1.,.7,.2)*sp*.25;
  // anamorphic streak (cinematic)
  float st=exp(-abs(d.y)*16.)*exp(-abs(d.x)*.55)*smoothstep(.55,1.3,I);
- col+=vec3(.4,.62,1.)*st*.55*I;
+ col+=vec3(0.)*st;
  return col;}
 void main(){
  vec2 f=gl_FragCoord.xy; vec3 c=vec3(0.);
@@ -98,10 +98,10 @@ void main(){
     t.forEach((e, k) => {
       if (which !== null && which !== k) return;
       I[k] = Math.max(I[k], size * (.85 + Math.random() * .3)); decay[k] = size > 1 ? 4.2 : 11 - size * 3;
-      const n = Math.floor(10 + 38 * size);
+      const n = Math.floor(3 + 9 * size);
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2, sp = (3 + Math.random() * 15) * DPR * Math.min(size, 1.6);
-        parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp * 1.1, vy: Math.sin(a) * sp * .7 + 1.5 * DPR, life: 1, decay: .012 + Math.random() * .02, r: (.8 + Math.random() * 1.6) * DPR });
+        const a = Math.random() * Math.PI * 2, sp = (2 + Math.random() * 8) * DPR * Math.min(size, 1.2);
+        parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp * 1.1, vy: Math.sin(a) * sp * .7 + 1.5 * DPR, life: 1, decay: .03 + Math.random() * .035, r: (.8 + Math.random() * 1.6) * DPR });
       }
     });
   }
@@ -116,7 +116,7 @@ void main(){
     if (hasGL) {
       const t = tips(); gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uT, fireT);
       gl.uniform2f(U.uP0, t[0].x, H - t[0].y); gl.uniform2f(U.uP1, t[1].x, H - t[1].y);
-      gl.uniform1f(U.uI0, I[0]); gl.uniform1f(U.uI1, I[1]); gl.uniform1f(U.uS, H * .17); gl.uniform1f(U.uAb, ab);
+      gl.uniform1f(U.uI0, I[0]); gl.uniform1f(U.uI1, I[1]); gl.uniform1f(U.uS, H * .13); gl.uniform1f(U.uAb, ab);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     // sparks
@@ -129,9 +129,9 @@ void main(){
     }
     // camera: dolly + engine rumble + impact shake
     zoom += (zoomTarget - zoom) * Math.min(1, dtr * 1.1);
-    const sx = (Math.random() - .5) * (rumble + shakeAmp * 14), sy = (Math.random() - .5) * (rumble + shakeAmp * 14);
+    const sx = (Math.random() - .5) * (rumble + shakeAmp * 6), sy = (Math.random() - .5) * (rumble + shakeAmp * 6);
     scene.style.transform = `translate(calc(-50% + ${sx}px),${sy}px) scale(${zoom})`;
-    scene.style.filter = `brightness(${1 + lit * .8}) saturate(${1 + lit * .3})`;
+    scene.style.filter = `brightness(${1 + lit * .45}) saturate(${1 + lit * .3})`;
     glow.style.opacity = Math.min(1, +glow.classList.contains('on') * .6 + lit);
     raf = requestAnimationFrame(frame);
   }
@@ -171,7 +171,7 @@ void main(){
   }
   function setRPM(rpm, ramp = .15) {
     rpmNum.textContent = Math.round(rpm / 10) * 10; rpmBar.style.width = Math.min(100, rpm / 80) + '%';
-    rumble = 1 + Math.max(0, rpm - 800) / 2500;
+    rumble = .6 + Math.max(0, rpm - 800) / 4500;
     if (!eng) return; const t = actx.currentTime, f = rpm / 60 * 4;  // V8 firing frequency
     const s = (o, v) => o.frequency.linearRampToValueAtTime(v, t + ramp);
     s(eng.saw.o, f); s(eng.sq.o, f / 2); s(eng.sub.o, f / 2); s(eng.saw2.o, f * 1.5);
@@ -248,47 +248,34 @@ void main(){
     raf = requestAnimationFrame(frame);
     if (reduce) { title.classList.add('on'); await sleep(900); return finish(); }
 
-    intro.classList.add('cine'); scene.classList.add('on'); hud.classList.add('on'); zoomTarget = 1.06;
-    hudState.textContent = 'IGNITION';
-    await sleep(1400); if (skipped) return;
-    lights(true); await sleep(220); lights(false); await sleep(160); lights(true);
-    await sleep(600); if (skipped) return;
+    intro.classList.add('cine'); scene.classList.add('on'); zoomTarget = 1.03;
+    await sleep(1600); if (skipped) return;
+    lights(true); await sleep(900); if (skipped) return;
 
-    hudState.textContent = 'CRANKING'; crank(); setRPM(250); await sleep(950); if (skipped) return;
-    startEngine(); hudState.textContent = 'IDLE'; setRPM(850); pop(.7); burst(.55);  // first-fire cough
-    await sleep(250); setRPM(1000);
-    for (let i = 0; i < 4; i++) { await sleep(280 + Math.random() * 200); if (skipped) return; tick(.15); if (i === 2) { pop(.3); burst(.28, Math.random() < .5 ? 0 : 1); } }
-    await sleep(500); if (skipped) return;
+    crank(); setRPM(250); await sleep(1000); if (skipped) return;
+    startEngine(); setRPM(850); pop(.45); burst(.4);              // first-fire
+    await sleep(260); setRPM(980);
+    await sleep(1700); if (skipped) return;
 
-    hudState.textContent = 'REV 1'; await rev(1000, 4300, 480, 650); if (skipped) return;
-    await sleep(120); hudState.textContent = 'REV 2'; await rev(1000, 6100, 600, 780); if (skipped) return;
-    await sleep(260); if (skipped) return;
+    zoomTarget = 1.08;
+    await rev(1000, 3800, 700, 900); if (skipped) return;
+    await sleep(350);
+    await rev(1000, 5600, 850, 1000); if (skipped) return;
 
-    hudState.textContent = 'LIMITER'; zoomTarget = 1.14;
-    for (let i = 0; i <= 12; i++) { if (skipped) return; setRPM(1000 + 6800 * (i / 12), .06); await sleep(50); }
-    for (let i = 0; i < 8; i++) { if (skipped) return; setRPM(7800 - (i % 2) * 520, .03); pop(.22); burst(.3, i % 2); await sleep(68); }
-
-    hudState.textContent = 'LIFT-OFF'; setRPM(3200, .2);
-    for (let i = 0; i < 12; i++) {                    // overrun crackle
-      if (skipped) return; const s = .25 + Math.random() * .55; pop(s); burst(s, Math.random() < .5 ? 0 : 1);
-      if (Math.random() < .6) { tick(.35); } setRPM(2900 - i * 160, .1); await sleep(55 + Math.random() * 120);
+    // lift-off: overrun crackle, then a single backfire
+    setRPM(3000, .2);
+    for (let i = 0; i < 6; i++) {
+      if (skipped) return; const s = .3 + Math.random() * .3; pop(s); burst(s, Math.random() < .5 ? 0 : 1);
+      if (Math.random() < .5) tick(.3); setRPM(2800 - i * 220, .12); await sleep(110 + Math.random() * 170);
     }
-    await sleep(240); if (skipped) return;
-    // the silence before the bang
-    stopEngine(.12); setRPM(700, .2); await sleep(380); if (skipped) return;
+    await sleep(500); if (skipped) return;
+    pop(1); burst(.95); shakeAmp = .35; stopEngine(1.1); setRPM(800, .4);
+    await sleep(1500); if (skipped) return;
 
-    // === BANG, in slow motion ===
-    hudState.textContent = 'BOOM'; bang(); burst(1.7); doFlash(.9); ab = 1; shakeAmp = 1; zoomTarget = 1.22;
-    setTimeout(() => { burst(1.2); doFlash(.45); shakeAmp = .5; }, 170);
-    slowmo(.16, 650, 1400);
-    await sleep(1100); if (skipped) return;
-
-    hud.classList.remove('on'); title.classList.add('on');
-    await sleep(2700); if (skipped) return;
-
-    zoomTarget = 3; scene.style.opacity = 0;
-    title.style.transition = 'opacity 1s, transform 1.6s cubic-bezier(.6,0,.2,1)'; title.style.opacity = 0; title.style.transform = 'scale(1.4)';
-    await sleep(800); finish();
+    scene.style.transition = 'opacity 1.4s'; scene.style.opacity = .18; title.classList.add('on');
+    await sleep(2400); if (skipped) return;
+    title.style.transition = 'opacity .9s'; title.style.opacity = 0; scene.style.opacity = 0;
+    await sleep(700); finish();
   }
 
   /* ================= SITE ================= */
