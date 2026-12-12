@@ -13,89 +13,18 @@
 </head>
 <body class="locked">
 
-<!-- ================= INTRO ================= -->
-<div id="intro" aria-label="Hapja e faqes">
-  <canvas id="gl"></canvas>
-  <canvas id="fx"></canvas>
-  <div class="grain"></div>
-  <div class="bar top"></div><div class="bar bot"></div>
-  <div class="floor"></div>
+<!-- ================= INTRO (3D, lazy-loaded) ================= -->
+<div id="intro" aria-label="Hapja e faqes" role="presentation">
+  <div class="poster" id="poster"></div>
+  <canvas id="stage"></canvas>
   <div class="vignette"></div>
-  <div class="flash" id="flash"></div>
-
-  <div class="scene" id="scene">
-    <!-- rear view of a performance car -->
-    <svg id="car" viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#1b1d21"/><stop offset=".55" stop-color="#0d0e10"/><stop offset="1" stop-color="#060607"/>
-        </linearGradient>
-        <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#14181d"/><stop offset="1" stop-color="#07090b"/>
-        </linearGradient>
-        <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#e7e9ee"/><stop offset=".5" stop-color="#6c7078"/><stop offset="1" stop-color="#2a2c31"/>
-        </linearGradient>
-        <radialGradient id="tip" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="#000"/><stop offset=".62" stop-color="#050505"/><stop offset=".72" stop-color="#8d9199"/><stop offset="1" stop-color="#2b2d32"/>
-        </radialGradient>
-        <filter id="glow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
-      </defs>
-      <!-- roof / cabin -->
-      <path d="M250 150 C 275 62, 340 38, 500 38 C 660 38, 725 62, 750 150 Z" fill="url(#body)"/>
-      <path d="M285 146 C 305 82, 360 62, 500 62 C 640 62, 695 82, 715 146 Z" fill="url(#glass)"/>
-      <!-- rear spoiler -->
-      <path d="M205 132 L795 132 L808 150 L192 150 Z" fill="#050506"/>
-      <path d="M205 132 L795 132" stroke="#2c2f35" stroke-width="2"/>
-      <!-- main body -->
-      <path d="M92 168 C 92 150, 130 146, 200 148 L 800 148 C 870 146, 908 150, 908 168 L 928 262 C 934 300, 930 322, 912 330 L 88 330 C 70 322, 66 300, 72 262 Z" fill="url(#body)"/>
-      <!-- highlight shoulder line -->
-      <path d="M110 176 C 300 160, 700 160, 890 176" stroke="#3a3e46" stroke-width="2" fill="none" opacity=".7"/>
-      <!-- trunk lip + plate -->
-      <rect x="415" y="206" width="170" height="52" rx="6" fill="#121316" stroke="#2a2d33"/>
-      <text x="500" y="241" text-anchor="middle" font-family="Oswald,sans-serif" font-size="26" letter-spacing="4" fill="#cfd3da">REI·TUNING</text>
-      <!-- tail lights -->
-      <g id="tails">
-        <path d="M104 186 L 392 198 L 392 226 L 112 224 Z" fill="#2a0508"/>
-        <path d="M896 186 L 608 198 L 608 226 L 888 224 Z" fill="#2a0508"/>
-        <g class="tl" id="tlL"><path d="M104 186 L 392 198 L 392 226 L 112 224 Z" fill="#ff1020"/></g>
-        <g class="tl" id="tlR"><path d="M896 186 L 608 198 L 608 226 L 888 224 Z" fill="#ff1020"/></g>
-        <path d="M392 208 L 608 208" stroke="#ff1020" stroke-width="3" class="tl" id="tlC" opacity="0"/>
-      </g>
-      <!-- lower bumper / diffuser -->
-      <path d="M88 330 L 912 330 L 880 392 C 876 402, 868 406, 856 406 L 144 406 C 132 406, 124 402, 120 392 Z" fill="#050506"/>
-      <path d="M150 372 L 850 372" stroke="#16181b" stroke-width="2"/>
-      <g stroke="#15171a" stroke-width="3">
-        <line x1="250" y1="340" x2="262" y2="402"/><line x1="320" y1="340" x2="328" y2="402"/>
-        <line x1="680" y1="340" x2="672" y2="402"/><line x1="750" y1="340" x2="738" y2="402"/>
-      </g>
-      <!-- exhaust tips (dual, centre-ish) -->
-      <g id="tipL"><circle cx="388" cy="362" r="34" fill="url(#chrome)"/><circle cx="388" cy="362" r="27" fill="url(#tip)"/></g>
-      <g id="tipR"><circle cx="612" cy="362" r="34" fill="url(#chrome)"/><circle cx="612" cy="362" r="27" fill="url(#tip)"/></g>
-      <!-- tyres hint -->
-      <rect x="84" y="318" width="86" height="40" rx="8" fill="#030303"/>
-      <rect x="830" y="318" width="86" height="40" rx="8" fill="#030303"/>
-    </svg>
-    <div class="tail-glow" id="tailGlow"></div>
-  </div>
-
-  <div class="hud" id="hud">
-    <div class="hud-row"><span>RPM</span><b id="rpmNum">0</b></div>
-    <div class="rpm"><i id="rpmBar"></i></div>
-    <div class="hud-row small"><span id="hudState">READY</span><span>REI·ECU</span></div>
-  </div>
-
-  <div class="title" id="title">
+  <div class="scrim"></div>
+  <div class="loader" aria-hidden="true"><i id="loadbar"></i></div>
+  <div class="logo" id="logo">
     <h1>REI TUNING</h1>
+    <div class="line"></div>
     <p>Performance &amp; Precision</p>
   </div>
-
-  <div class="gate" id="gate">
-    <div class="gate-logo">REI TUNING</div>
-    <button id="start" class="btn-start" type="button">Hyr</button>
-    <small>Faqja përdor zë · Skip për ta kapërcyer</small>
-  </div>
-
   <button id="skip" class="skip" type="button">Skip ›</button>
 </div>
 
@@ -196,6 +125,6 @@
   <small>© <span id="yr"></span> REI Tuning. Të gjitha të drejtat e rezervuara.</small>
 </footer>
 
-<script src="intro.js"></script>
+<script src="intro.js" defer></script>
 </body>
 </html>
