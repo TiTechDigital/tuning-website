@@ -10,11 +10,16 @@ h1,h2,h3,h4,.brand,.btn,.n,.hud,.gate-logo,.title p{font-family:Oswald,sans-seri
 #intro{position:fixed;inset:0;z-index:100;background:#000;overflow:hidden;transition:opacity 1s ease,visibility 1s}
 #intro.done{opacity:0;visibility:hidden;pointer-events:none}
 #intro canvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;mix-blend-mode:screen}
+.grain{position:absolute;inset:-50%;z-index:8;pointer-events:none;opacity:.09;background:var(--grain);animation:grain .6s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-5%,3%)}40%{transform:translate(4%,-6%)}60%{transform:translate(-3%,5%)}80%{transform:translate(6%,2%)}100%{transform:translate(0,0)}}
+.bar{position:absolute;left:0;right:0;height:0;background:#000;z-index:9;transition:height 1.4s cubic-bezier(.2,.7,.2,1)}
+.bar.top{top:0}.bar.bot{bottom:0}
+#intro.cine .bar{height:9vh}
 .floor{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(#000,#0b0b0d 60%,#141416);z-index:0}
 .floor::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 50% 0,rgba(255,30,30,var(--glow,0)),transparent 70%)}
 .vignette{position:absolute;inset:0;z-index:5;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.85) 100%)}
 .flash{position:absolute;inset:0;z-index:6;background:radial-gradient(circle at 50% 70%,#fff,#ffb25a 35%,transparent 70%);opacity:0;pointer-events:none;mix-blend-mode:screen}
-.scene{position:absolute;left:50%;bottom:9%;width:min(86vw,980px);transform:translateX(-50%) scale(.92);z-index:2;opacity:0;transition:opacity 1.2s ease;transform-origin:50% 90%}
+.scene{position:absolute;left:50%;bottom:22%;width:min(80vw,900px);transform:translateX(-50%) scale(.9);z-index:2;opacity:0;transition:opacity 1.2s ease;transform-origin:50% 90%;will-change:transform,filter}
 .scene.on{opacity:1}
 .scene.rumble{animation:rumble .07s infinite}
 .scene.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
@@ -27,7 +32,7 @@ h1,h2,h3,h4,.brand,.btn,.n,.hud,.gate-logo,.title p{font-family:Oswald,sans-seri
 @keyframes rumble{0%{transform:translateX(-50%) scale(.92) translateY(0)}50%{transform:translateX(-50%) scale(.92) translateY(1.5px)}100%{transform:translateX(-50%) scale(.92) translateY(-1px)}}
 @keyframes shake{10%,90%{transform:translateX(-52%) scale(.95)}20%,80%{transform:translateX(-47%) scale(.94)}30%,50%,70%{transform:translateX(-53%) scale(.96)}40%,60%{transform:translateX(-48%) scale(.94)}}
 
-.hud{position:absolute;left:clamp(16px,4vw,48px);top:clamp(16px,4vw,40px);z-index:7;width:min(260px,52vw);opacity:0;transition:opacity .6s;letter-spacing:.18em;font-size:12px;color:var(--mut)}
+.hud{position:absolute;left:clamp(16px,4vw,48px);top:calc(9vh + 18px);z-index:7;width:min(260px,52vw);opacity:0;transition:opacity .6s;letter-spacing:.18em;font-size:12px;color:var(--mut)}
 .hud.on{opacity:1}
 .hud-row{display:flex;justify-content:space-between;align-items:baseline}
 .hud-row b{font-size:34px;font-weight:500;color:#fff;letter-spacing:.04em;font-variant-numeric:tabular-nums}
