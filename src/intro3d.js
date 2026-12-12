@@ -4,9 +4,60 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { gsap } from 'gsap';
-import { createAudio } from './audio.js';
+import { createAudio, EVENTS } from './audio.js';
 
 const isMobile = () => matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+
+
+/* ---------- backfire flames at the model's real exhaust outlet (single round tip, rear-left corner of the bumper) ---------- */
+const TIP = new THREE.Vector3(-0.637, 0.676, -2.27);
+const AXIS = new THREE.Vector3(0, -0.04, -1).normalize();
+const FLAME_GLSL = `
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.1+vec2(3.1,1.7);a*=.5;}return v;}
+vec3 ramp(float t){ vec3 c=mix(vec3(0.),vec3(.35,.03,0.),smoothstep(0.,.2,t));
+  c=mix(c,vec3(1.,.32,.03),smoothstep(.15,.45,t)); c=mix(c,vec3(1.,.72,.22),smoothstep(.4,.72,t)); return mix(c,vec3(1.,.95,.8),smoothstep(.7,1.,t)); }`;
+function makeFlame() {
+  const geo = new THREE.PlaneGeometry(1, 1); geo.translate(.5, 0, 0);                      // root at origin, +X = flame axis
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide,
+    uniforms: { uI: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `precision highp float;varying vec2 vUv;uniform float uI,uT,uSeed;${FLAME_GLSL}
+      void main(){
+        float u=vUv.x, v=vUv.y*2.-1.;
+        float wp=(.10+.62*pow(u,.75))*(1.-smoothstep(.55,1.,u));                     // blooms then pinches off
+        vec2 q=vec2(u*3.2-uT*11., v*2.3+uSeed);
+        float n=fbm(q+fbm(q*1.4+uT*2.)*.9);
+        float d=abs(v)/max(wp,.001)+(n-.5)*.9*u;
+        float body=smoothstep(1.,.15,d)*pow(1.-u,1.25)*smoothstep(0.,.03,u);
+        float heat=clamp(body*(.55+.9*n)*(.35+.9*uI)*1.15,0.,1.);
+        vec3 col=ramp(heat);
+        col=mix(col,vec3(.35,.5,1.),smoothstep(.2,0.,u)*.55*uI);                   // blue base of a backfire
+        gl_FragColor=vec4(col,clamp(heat*1.4,0.,1.)*clamp(uI*1.6,0.,1.));
+      }`
+  });
+  const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 10; return m;
+}
+function makeFlash() {          // initial detonation bloom right at the outlet
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    uniforms: { uI: { value: 0 } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);mv.xy+=position.xy*modelMatrix[0].x;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'precision highp float;varying vec2 vUv;uniform float uI;void main(){float r=length(vUv-.5)*2.;float a=exp(-r*r*5.5)*uI;gl_FragColor=vec4(vec3(1.,.62,.25)*a*1.1+vec3(.5,.6,1.)*exp(-r*r*40.)*uI*.5,clamp(a,0.,1.));}'
+  })); m.renderOrder = 11; return m;
+}
+// flame envelope as a pure function of timeline time (deterministic → seekable)
+function flameAt(t) {
+  let I = 0, big = 0;
+  for (const [te, s] of EVENTS) {
+    const dt = t - te; if (dt < 0) continue;
+    const tau = .05 + .17 * s, v = Math.min(1, dt / .022) * Math.exp(-dt / tau) * (.45 + .75 * s);
+    I = Math.max(I, v); if (s > .9) big = Math.max(big, Math.exp(-dt / .22));
+  }
+  return { I, big };
+}
 
 /* ---------- procedural HDR studio (float values > 1, prefiltered with PMREM) ---------- */
 function buildStudio() {
@@ -71,7 +122,22 @@ export async function init({ canvas, modelUrl, onProgress }) {
   Object.assign(key.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 24 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4;
   scene.add(key, key.target);
   const rimL = new THREE.DirectionalLight(0xcfe0ff, 0); rimL.position.set(7, 3, 8); scene.add(rimL);
-  const tailSpill = { intensity: 0 };  // (no physical light: the cluster's own emissive does the work)
+  const flame = makeFlame(), flash = makeFlash(), flameLight = new THREE.PointLight(0xff8a3c, 0, 8, 2);
+  flash.position.copy(TIP).addScaledVector(AXIS, .12); flameLight.position.copy(TIP).addScaledVector(AXIS, .35); scene.add(flame, flash, flameLight);
+  const _a = new THREE.Vector3(), _s = new THREE.Vector3(), _z = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
+  let curT = 0;
+  function updateFlame(t) {
+    const { I, big } = flameAt(t); const fl = I > 0 ? .86 + .28 * Math.random() : 1, k = I * fl;
+    flame.visible = flash.visible = I > .004; flameLight.intensity = k * 48;
+    if (!flame.visible) return big;
+    // cylindrical billboard: long axis = exhaust direction, face rotates around it toward the camera
+    _a.copy(AXIS); _c.copy(camera.position).sub(TIP); _s.crossVectors(_a, _c).normalize(); _z.crossVectors(_a, _s).normalize();
+    const L = .35 + 1.3 * Math.pow(Math.min(1, k), .85), W = .22 + .5 * Math.min(1, k);
+    _m.makeBasis(_a.multiplyScalar(L), _s.multiplyScalar(W), _z); _m.setPosition(TIP.x, TIP.y, TIP.z); flame.matrix.copy(_m); flame.matrixWorldNeedsUpdate = true;
+    flame.material.uniforms.uI.value = k; flame.material.uniforms.uT.value = t; flame.material.uniforms.uSeed.value = Math.floor(t * 40) % 7;
+    flash.material.uniforms.uI.value = Math.pow(I, 1.4) * .55; flash.scale.setScalar(.3 + .5 * Math.min(1, k));
+    return big;
+  }
 
   /* ---------- the GLB ---------- */
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
@@ -113,7 +179,11 @@ export async function init({ canvas, modelUrl, onProgress }) {
 
   /* ---------- timeline (7 s) ---------- */
   let raf = 0, tl = null, disposed = false;
-  const render = () => { setCam(); renderer.render(scene, camera); };
+  const render = () => {
+    setCam(); const t = tl ? tl.time() : curT; const big = updateFlame(t);
+    if (big > .02) camera.position.add(new THREE.Vector3((Math.random() - .5), (Math.random() - .5), 0).multiplyScalar(.012 * big));   // tiny impact shake
+    renderer.render(scene, camera);
+  };
   const loop = () => { if (disposed) return; render(); raf = requestAnimationFrame(loop); };
 
   function buildTimeline({ logo, onProgress: tick, onDone }) {
@@ -132,9 +202,9 @@ export async function init({ canvas, modelUrl, onProgress }) {
      .to(tail.uInt, { value: 14, duration: 1.2, ease: 'power2.in' }, 2)
      .to(tail.uProg, { value: 1, duration: 1.5, ease: 'power1.inOut' }, 2)
     // 3.5–5s: push in toward the rear, low, to the exhaust
-     .to(state, { cx: portrait ? -.85 : -1.15, cy: portrait ? .62 : .74, cz: -(portrait ? 7.4 : 4.6), lx: portrait ? -.5 : -.3, ly: portrait ? .52 : .68, lz: -2.3, fov: portrait ? 32 : 26, duration: 1.5, ease: 'power3.inOut' }, 3.5)
+     .to(state, { cx: portrait ? -1.6 : -2.3, cy: portrait ? .62 : .78, cz: -(portrait ? 7.0 : 4.3), lx: portrait ? -.5 : -.45, ly: portrait ? .55 : .7, lz: -2.3, fov: portrait ? 32 : 26, duration: 1.5, ease: 'power3.inOut' }, 3.5)
     // 5–7s: settle + hand over to the page
-     .to(state, { cx: portrait ? -.7 : -.95, cy: portrait ? .6 : .72, cz: -(portrait ? 7.0 : 4.4), duration: 2, ease: 'sine.out' }, 5);
+     .to(state, { cx: portrait ? -1.45 : -2.0, cy: portrait ? .6 : .76, cz: -(portrait ? 6.8 : 4.2), duration: 2, ease: 'sine.out' }, 5);
     if (logo) {
       t.fromTo(logo.wrap, { opacity: 0 }, { opacity: 1, duration: .9, ease: 'power2.out' }, 5)
        .fromTo(logo.h, { letterSpacing: '.7em', filter: 'blur(10px)', y: 6 }, { letterSpacing: '.4em', filter: 'blur(0px)', y: 0, duration: 1.3, ease: 'power3.out' }, 5)
