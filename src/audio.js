@@ -2,7 +2,8 @@
 // Browsers block audio until a user gesture: enable() is called on autoplay attempt and on the first gesture / sound button.
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Backfire / overrun events shared by sound and flames: [time(s), size 0..1]
-export const EVENTS = [[4.58, .3], [4.66, .42], [4.75, 1], [4.87, .38], [4.94, .55], [5.06, .3], [5.2, .22]];
+// [time, size, side]  side: 0 = left outlet (+X), 1 = right outlet (-X), 2 = both
+export const EVENTS = [[4.56, .3, 0], [4.63, .38, 0], [4.7, .45, 0], [4.75, 1, 2], [4.86, .42, 1], [4.93, .55, 1], [5.0, .45, 1], [5.08, .32, 2], [5.2, .24, 1]];
 // RPM curve over the timeline (seconds)
 export const rpmAt = t => {
   if (t < 3.0) return 0;

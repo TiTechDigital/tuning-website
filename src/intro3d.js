@@ -10,8 +10,11 @@ const isMobile = () => matchMedia('(pointer:coarse)').matches || Math.min(innerW
 
 
 /* ---------- backfire flames at the model's real exhaust outlet (single round tip, rear-left corner of the bumper) ---------- */
-const TIP = new THREE.Vector3(-0.637, 0.676, -2.27);
-const AXIS = new THREE.Vector3(0, -0.04, -1).normalize();
+// two outlets, measured on the GLB by raycast (left = +X, right = -X when viewed from behind); both exit towards the rear, splayed outward
+const OUTLETS = [
+  { tip: new THREE.Vector3(0.595, 0.666, -2.235), axis: new THREE.Vector3(0.34, -0.05, -1).normalize() },
+  { tip: new THREE.Vector3(-0.62, 0.671, -2.255), axis: new THREE.Vector3(-0.34, -0.05, -1).normalize() }
+];
 const FLAME_GLSL = `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -48,13 +51,14 @@ function makeFlash() {          // initial detonation bloom right at the outlet
     fragmentShader: 'precision highp float;varying vec2 vUv;uniform float uI;void main(){float r=length(vUv-.5)*2.;float a=exp(-r*r*5.5)*uI;gl_FragColor=vec4(vec3(1.,.62,.25)*a*1.1+vec3(.5,.6,1.)*exp(-r*r*40.)*uI*.5,clamp(a,0.,1.));}'
   })); m.renderOrder = 11; return m;
 }
-// flame envelope as a pure function of timeline time (deterministic → seekable)
-function flameAt(t) {
+// flame envelope for one outlet as a pure function of timeline time (deterministic → seekable)
+function flameAt(t, side) {
   let I = 0, big = 0;
-  for (const [te, s] of EVENTS) {
+  for (const [te, sz, sd] of EVENTS) {
+    if (sd !== 2 && sd !== side) continue;
     const dt = t - te; if (dt < 0) continue;
-    const tau = .05 + .17 * s, v = Math.min(1, dt / .022) * Math.exp(-dt / tau) * (.45 + .75 * s);
-    I = Math.max(I, v); if (s > .9) big = Math.max(big, Math.exp(-dt / .22));
+    const tau = .05 + .17 * sz, v = Math.min(1, dt / .022) * Math.exp(-dt / tau) * (.45 + .75 * sz) * (sd === 2 ? 1 : 1);
+    I = Math.max(I, v); if (sz > .9) big = Math.max(big, Math.exp(-dt / .22));
   }
   return { I, big };
 }
@@ -122,21 +126,28 @@ export async function init({ canvas, modelUrl, onProgress }) {
   Object.assign(key.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 24 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4;
   scene.add(key, key.target);
   const rimL = new THREE.DirectionalLight(0xcfe0ff, 0); rimL.position.set(7, 3, 8); scene.add(rimL);
-  const flame = makeFlame(), flash = makeFlash(), flameLight = new THREE.PointLight(0xff8a3c, 0, 8, 2);
-  flash.position.copy(TIP).addScaledVector(AXIS, .12); flameLight.position.copy(TIP).addScaledVector(AXIS, .35); scene.add(flame, flash, flameLight);
+  const rigs = OUTLETS.map(o => {
+    const flame = makeFlame(), flash = makeFlash(), light = new THREE.PointLight(0xff8a3c, 0, 8, 2);
+    flash.position.copy(o.tip).addScaledVector(o.axis, .1); light.position.copy(o.tip).addScaledVector(o.axis, .35); scene.add(flame, flash, light);
+    return { o, flame, flash, light };
+  });
   const _a = new THREE.Vector3(), _s = new THREE.Vector3(), _z = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
   let curT = 0;
   function updateFlame(t) {
-    const { I, big } = flameAt(t); const fl = I > 0 ? .86 + .28 * Math.random() : 1, k = I * fl;
-    flame.visible = flash.visible = I > .004; flameLight.intensity = k * 48;
-    if (!flame.visible) return big;
-    // cylindrical billboard: long axis = exhaust direction, face rotates around it toward the camera
-    _a.copy(AXIS); _c.copy(camera.position).sub(TIP); _s.crossVectors(_a, _c).normalize(); _z.crossVectors(_a, _s).normalize();
-    const L = .35 + 1.3 * Math.pow(Math.min(1, k), .85), W = .22 + .5 * Math.min(1, k);
-    _m.makeBasis(_a.multiplyScalar(L), _s.multiplyScalar(W), _z); _m.setPosition(TIP.x, TIP.y, TIP.z); flame.matrix.copy(_m); flame.matrixWorldNeedsUpdate = true;
-    flame.material.uniforms.uI.value = k; flame.material.uniforms.uT.value = t; flame.material.uniforms.uSeed.value = Math.floor(t * 40) % 7;
-    flash.material.uniforms.uI.value = Math.pow(I, 1.4) * .55; flash.scale.setScalar(.3 + .5 * Math.min(1, k));
-    return big;
+    let bigMax = 0;
+    rigs.forEach(({ o, flame, flash, light }, side) => {
+      const { I, big } = flameAt(t, side); bigMax = Math.max(bigMax, big);
+      const fl = I > 0 ? .86 + .28 * Math.random() : 1, k = I * fl;
+      flame.visible = flash.visible = I > .004; light.intensity = k * 44;
+      if (!flame.visible) return;
+      // cylindrical billboard: long axis = exhaust direction, face rotates around it toward the camera
+      _a.copy(o.axis); _c.copy(camera.position).sub(o.tip); _s.crossVectors(_a, _c).normalize(); _z.crossVectors(_a, _s).normalize();
+      const L = .3 + 1.2 * Math.pow(Math.min(1, k), .85), W = .2 + .45 * Math.min(1, k);
+      _m.makeBasis(_a.multiplyScalar(L), _s.multiplyScalar(W), _z); _m.setPosition(o.tip); flame.matrix.copy(_m); flame.matrixWorldNeedsUpdate = true;
+      flame.material.uniforms.uI.value = k; flame.material.uniforms.uT.value = t; flame.material.uniforms.uSeed.value = (Math.floor(t * 40) + side * 3) % 7;
+      flash.material.uniforms.uI.value = Math.pow(I, 1.4) * .55; flash.scale.setScalar(.3 + .5 * Math.min(1, k));
+    });
+    return bigMax;
   }
 
   /* ---------- the GLB ---------- */
@@ -201,10 +212,11 @@ export async function init({ canvas, modelUrl, onProgress }) {
     // 2–3.5s: rear lights ignite from the centre outward
      .to(tail.uInt, { value: 14, duration: 1.2, ease: 'power2.in' }, 2)
      .to(tail.uProg, { value: 1, duration: 1.5, ease: 'power1.inOut' }, 2)
-    // 3.5–5s: push in toward the rear, low, to the exhaust
-     .to(state, { cx: portrait ? -1.6 : -2.3, cy: portrait ? .62 : .78, cz: -(portrait ? 7.0 : 4.3), lx: portrait ? -.5 : -.45, ly: portrait ? .55 : .7, lz: -2.3, fov: portrait ? 32 : 26, duration: 1.5, ease: 'power3.inOut' }, 3.5)
+    // 3.5–5s: push in low toward the rear; through the backfires the camera sweeps across so each outlet is seen in profile
+     .to(state, { cx: portrait ? -1.5 : -1.9, cy: portrait ? .64 : .76, cz: -(portrait ? 8.4 : 4.9), lx: 0, ly: portrait ? .6 : .68, lz: -2.3, fov: portrait ? 32 : 28, duration: .95, ease: 'power3.inOut' }, 3.5)
+     .to(state, { cx: portrait ? 1.1 : 1.45, cy: portrait ? .66 : .8, duration: .75, ease: 'power2.inOut' }, 4.5)
     // 5–7s: settle + hand over to the page
-     .to(state, { cx: portrait ? -1.45 : -2.0, cy: portrait ? .6 : .76, cz: -(portrait ? 6.8 : 4.2), duration: 2, ease: 'sine.out' }, 5);
+     .to(state, { cx: portrait ? .7 : .9, cz: -(portrait ? 8.2 : 4.8), duration: 1.6, ease: 'sine.out' }, 5.4);
     if (logo) {
       t.fromTo(logo.wrap, { opacity: 0 }, { opacity: 1, duration: .9, ease: 'power2.out' }, 5)
        .fromTo(logo.h, { letterSpacing: '.7em', filter: 'blur(10px)', y: 6 }, { letterSpacing: '.4em', filter: 'blur(0px)', y: 0, duration: 1.3, ease: 'power3.out' }, 5)
@@ -218,7 +230,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   resize();
   render();   // compile shaders / upload textures before the show starts
   return {
-    parts, scene, camera, renderer, audio,
+    parts, scene, camera, renderer, audio, state, render,
     play(opts) { tl = buildTimeline(opts); loop(); tl.play(0); return tl; },
     seek(time, opts) { if (!tl) { tl = buildTimeline(opts || {}); } tl.pause(); tl.time(time); render(); },
     pick(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), camera); const h = rc.intersectObjects(car.children.length ? [car] : [], true)[0]; return h && { p: h.point.toArray().map(v => +v.toFixed(3)), mat: h.object.material.name }; },
