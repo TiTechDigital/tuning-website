@@ -6,7 +6,7 @@
   const logo = { wrap: $('logo'), h: $('logo').querySelector('h1'), line: $('logo').querySelector('.line'), sub: $('logo').querySelector('p') };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const saveData = navigator.connection && (navigator.connection.saveData || /(^|-)2g$/.test(navigator.connection.effectiveType || ''));
-  let ctl = null, finished = false, leaving = false, siteStarted = false, timer = 0;
+  let ctl = null, soundWanted = true, finished = false, leaving = false, siteStarted = false, timer = 0;
 
   poster.style.backgroundImage = "url('assets/img/intro-poster.webp')";
 
@@ -29,7 +29,7 @@
   function leave() { if (leaving) return; leaving = true; intro.classList.add('leaving'); startSite(); }
   function finish() {
     if (finished) return; finished = true; clearTimeout(timer); leave();
-    intro.classList.add('done');
+    intro.classList.add('done'); ctl?.audio.mute(); ctl?.audio.stop();
     setTimeout(() => { ctl?.dispose(); intro.remove(); }, 1300);
   }
 
@@ -48,13 +48,28 @@
       const c = await mod.init({ canvas, modelUrl: 'assets/models/bmw-m4-gt3.glb', onProgress: p => bar.style.setProperty('--p', Math.max(.05, p)) });
       if (finished || intro.classList.contains('fallback')) return c.dispose();
       clearTimeout(timer); ctl = c; intro.classList.add('live');
-      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { seek: t => c.seek(t, { logo, onProgress: x => { if (x >= 5) intro.classList.add('logo-on'); else intro.classList.remove('logo-on'); } }) }; return; }   // debug: freeze on a frame
+      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, seek: t => c.seek(t, { logo, onProgress: x => { if (x >= 5) intro.classList.add('logo-on'); else intro.classList.remove('logo-on'); } }) }; return; }   // debug: freeze on a frame
       c.play({
         logo,
-        onProgress: t => { if (t >= 5 && !intro.classList.contains('logo-on')) intro.classList.add('logo-on'); if (t >= 6) leave(); },
+        onProgress: t => { ctl.audio.update(t); if (t >= 5 && !intro.classList.contains('logo-on')) intro.classList.add('logo-on'); if (t >= 6) leave(); },
         onDone: finish
       });
+      setupSound();
     } catch (err) { console.warn('3D intro unavailable, using still fallback', err); fallback(); }
+  }
+
+  // ---- sound: try to start straight away; browsers usually need a gesture, so the first click/tap/key (or the button) turns it on
+  const snd = $('sound');
+  const paint = on => { snd.classList.toggle('on', on); snd.setAttribute('aria-pressed', on); snd.querySelector('span').textContent = on ? 'Zëri ndezur' : 'Ndiz zërin'; };
+  function setupSound() {
+    snd.hidden = false; paint(false);
+    const turnOn = async () => { if (!soundWanted) return false; const ok = await ctl.audio.enable(); paint(ok); if (ok) off(); return ok; };
+    const gestures = ['pointerdown', 'keydown', 'touchstart'];
+    const handler = e => { if (e.target.closest && e.target.closest('#skip')) return; turnOn(); };
+    const off = () => gestures.forEach(g => removeEventListener(g, handler, true));
+    gestures.forEach(g => addEventListener(g, handler, true));
+    turnOn();                                                              // autoplay attempt (works if the browser allows it)
+    snd.addEventListener('click', async e => { e.stopPropagation(); if (ctl.audio.enabled) { soundWanted = false; ctl.audio.mute(); paint(false); } else { soundWanted = true; paint(await ctl.audio.enable()); } });
   }
 
   $('skip').addEventListener('click', () => { ctl?.stop(); finish(); });

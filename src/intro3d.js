@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { gsap } from 'gsap';
+import { createAudio } from './audio.js';
 
 const isMobile = () => matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 
@@ -143,17 +144,18 @@ export async function init({ canvas, modelUrl, onProgress }) {
     return t;
   }
 
+  const audio = createAudio();
   resize();
   render();   // compile shaders / upload textures before the show starts
   return {
-    parts, scene, camera, renderer,
+    parts, scene, camera, renderer, audio,
     play(opts) { tl = buildTimeline(opts); loop(); tl.play(0); return tl; },
     seek(time, opts) { if (!tl) { tl = buildTimeline(opts || {}); } tl.pause(); tl.time(time); render(); },
     pick(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), camera); const h = rc.intersectObjects(car.children.length ? [car] : [], true)[0]; return h && { p: h.point.toArray().map(v => +v.toFixed(3)), mat: h.object.material.name }; },
     skip() { tl?.progress(1); },
-    stop() { tl?.kill(); },
+    stop() { tl?.kill(); audio.stop(); },
     dispose() {
-      disposed = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); tl?.kill();
+      disposed = true; audio.dispose(); cancelAnimationFrame(raf); removeEventListener('resize', resize); tl?.kill();
       scene.traverse(o => { o.geometry?.dispose(); const ms = [].concat(o.material || []); ms.forEach(m => { Object.values(m).forEach(v => v?.isTexture && v.dispose()); m.dispose(); }); });
       scene.environment?.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
     }
