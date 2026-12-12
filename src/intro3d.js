@@ -1,8 +1,9 @@
-// REI TUNING — cinematic 3D intro. Uses the supplied BMW M4 GT3 GLB unchanged (geometry/UVs/textures);
+// REI TUNING — cinematic 3D intro that lands seamlessly on a live 3D hero. Uses the supplied BMW M4 GT3 GLB unchanged (geometry/UVs/textures);
 // only material parameters are tuned at runtime and the rear-light cluster gets a progressive emissive reveal.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { gsap } from 'gsap';
 import { createAudio, EVENTS } from './audio.js';
 
@@ -89,6 +90,11 @@ function radial(size, stops, cy = .5) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// final resting framing = the homepage hero (car sits right of the copy on desktop, above it on portrait)
+const heroPose = portrait => portrait
+  ? { cx: 7.2, cy: 3.0, cz: -11.0, lx: .3, ly: -1.3, lz: -.35, fov: 37 }
+  : { cx: 5.0, cy: 1.4, cz: -7.3, lx: 1.15, ly: .7, lz: 1.3, fov: 32 };
+
 export async function init({ canvas, modelUrl, onProgress }) {
   const mobile = isMobile();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance', alpha: false });
@@ -97,7 +103,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020203); scene.fog = new THREE.FogExp2(0x020203, .045);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x000000, .045);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = buildStudio();
   scene.environment = pmrem.fromScene(studio, 0.03).texture; scene.environmentIntensity = 0;
@@ -110,10 +116,19 @@ export async function init({ canvas, modelUrl, onProgress }) {
     map: radial(512, [[0, 'rgba(46,48,54,1)'], [.45, 'rgba(18,19,22,1)'], [1, 'rgba(3,3,4,1)']], .78), transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
   backdrop.material.fog = false; backdrop.position.set(0, 12, 17); backdrop.rotation.y = Math.PI; scene.add(backdrop);
 
-  // floor: dark polished concrete, fades into black at the edges
+  // floor: dark concrete; on desktop a wet, faintly mirrored finish so lights and flames reflect
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: .92, metalness: 0, envMapIntensity: .03 });
-  floorMat.envMap = scene.environment;   // own env slot so it can be dimmed independently of the car
+  floorMat.envMap = scene.environment;
+  if (!mobile) floorMat.alphaMap = radial(512, [[0, '#d2d2d2'], [.15, '#d2d2d2'], [.22, '#fff'], [1, '#fff']]);   // sheen only near the car, hides the mirror's edge
   const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64), floorMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  let mirror = null;
+  if (!mobile) {
+    const pr = renderer.getPixelRatio();
+    mirror = new Reflector(new THREE.CircleGeometry(14, 64), { textureWidth: innerWidth * pr * .5, textureHeight: innerHeight * pr * .5, color: 0x3c3c40, clipBias: .003 });
+    mirror.rotation.x = -Math.PI / 2; mirror.position.y = .002; scene.add(mirror);
+    floorMat.transparent = true; floor.position.y = .004;       // matte layer over the mirror → wet-concrete sheen
+    floor.renderOrder = 1;
+  }
 
   // soft contact shadow so the car is planted on the floor
   const contact = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6.6), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .95, depthWrite: false,
@@ -126,6 +141,9 @@ export async function init({ canvas, modelUrl, onProgress }) {
   Object.assign(key.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 24 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4;
   scene.add(key, key.target);
   const rimL = new THREE.DirectionalLight(0xcfe0ff, 0); rimL.position.set(7, 3, 8); scene.add(rimL);
+  // light blade: a tall, thin softbox (virtual, behind the camera) that sweeps across — evaluated analytically in the paint
+  // shader as a true mirror reflection, so the streak runs along the real body curvature at zero cost
+  const blade = { x: { value: 6 }, i: { value: 0 } };
   const rigs = OUTLETS.map(o => {
     const flame = makeFlame(), flash = makeFlash(), light = new THREE.PointLight(0xff8a3c, 0, 8, 2);
     flash.position.copy(o.tip).addScaledVector(o.axis, .1); light.position.copy(o.tip).addScaledVector(o.axis, .35); scene.add(flame, flash, light);
@@ -162,6 +180,23 @@ export async function init({ canvas, modelUrl, onProgress }) {
     if (/car_paint/i.test(n) && m.isMeshStandardMaterial) {            // livery / body panels: add a real clear-coat
       const p = new THREE.MeshPhysicalMaterial(); p.copy(m); p.name = m.name;
       p.clearcoat = 1; p.clearcoatRoughness = .06; p.roughness = Math.min(m.roughness, .42); p.metalness = Math.max(m.metalness, .55); p.envMapIntensity = 1.15; o.material = p;
+      p.onBeforeCompile = sh => {
+        sh.uniforms.uBladeX = blade.x; sh.uniforms.uBlade = blade.i;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBladeW;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvBladeW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBladeW;uniform float uBladeX, uBlade;')
+          .replace('#include <opaque_fragment>', `if (uBlade > .001) {
+              vec3 V = normalize(vBladeW - cameraPosition), N = normalize(inverseTransformDirection(normal, viewMatrix)), R = reflect(V, N);
+              if (R.z < -.05) {
+                vec3 P = vBladeW + R * ((-6.5 - vBladeW.z) / R.z);
+                float dx = (P.x - uBladeX) / .75, dy = max(abs(P.y - 1.6) - 1.6, 0.) / 1.2; float sx = exp(-dx * dx), sy = exp(-dy * dy);
+                float fr = .3 + .7 * pow(1. - max(dot(-V, N), 0.), 3.);
+                outgoingLight += vec3(.95, .97, 1.) * sx * sy * fr * uBlade * (1. - .5 * roughnessFactor);
+              }
+            }
+            #include <opaque_fragment>`);
+      };
+      p.customProgramCacheKey = () => 'rei-paint';
     }
     if (/glassMAT_Glass1|Glass_002|Glass_004/.test(n)) {              // avoid the costly transmission pass; keep it dark & glossy
       m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .38); m.roughness = .04; m.envMapIntensity = 1.4; m.depthWrite = false;
@@ -184,7 +219,10 @@ export async function init({ canvas, modelUrl, onProgress }) {
   const state = { cx: 0, cy: 0, cz: 0, lx: 0, ly: 0, lz: 0, fov: 30 };
   const setCam = () => { camera.position.set(state.cx, state.cy, state.cz); camera.fov = state.fov; look.set(state.lx, state.ly, state.lz); camera.lookAt(look); camera.updateProjectionMatrix(); };
   const resize = () => {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; setCam();
+    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+    if (mirror) mirror.getRenderTarget().setSize(w * renderer.getPixelRatio() * .5, h * renderer.getPixelRatio() * .5);
+    if (heroOn) { base = heroPose(w / h < .9); Object.assign(state, base); }
+    setCam(); if (heroOn) render();
   };
   addEventListener('resize', resize);
 
@@ -195,35 +233,64 @@ export async function init({ canvas, modelUrl, onProgress }) {
     if (big > .02) camera.position.add(new THREE.Vector3((Math.random() - .5), (Math.random() - .5), 0).multiplyScalar(.012 * big));   // tiny impact shake
     renderer.render(scene, camera);
   };
-  const loop = () => { if (disposed) return; render(); raf = requestAnimationFrame(loop); };
+  const loop = () => { if (disposed || heroOn) return; render(); raf = requestAnimationFrame(loop); };
 
   function buildTimeline({ logo, onProgress: tick, onDone }) {
     const portrait = innerWidth / innerHeight < .9;
     const k = portrait ? 1.7 : 1;                      // pull back on narrow screens so the full rear stays in frame
-    Object.assign(state, { cx: 1.8 * k, cy: 1.55, cz: -(8.6 * k), lx: 0, ly: .8, lz: -1, fov: 28 });
+    const hero = heroPose(portrait);
+    Object.assign(state, { cx: 1.2 * k, cy: 1.2, cz: -(7.6 * k), lx: 0, ly: .75, lz: -1, fov: 28 });
+    renderer.toneMappingExposure = 1; scene.environmentIntensity = 0;
     const t = gsap.timeline({ paused: true, defaults: { ease: 'none' }, onUpdate: () => tick?.(t.time()), onComplete: onDone });
-    // 0–2s: out of the dark — only the backdrop glows, the car is a silhouette; studio light fades in after
-    t.to(renderer, { toneMappingExposure: 1, duration: 2.4, ease: 'power2.inOut' }, 0)
-     .to(backdrop.material, { opacity: 1, duration: 2.2, ease: 'power2.out' }, 0)
-     .to(scene, { environmentIntensity: 1, duration: 1.8, ease: 'power2.inOut' }, 1.5)
-     .to(key, { intensity: 1.1, duration: 1.8, ease: 'power2.inOut' }, 1.5)
-     .to(rimL, { intensity: .6, duration: 1.8, ease: 'power2.inOut' }, 1.5)
-     .to(state, { cx: 1.4 * k, cz: -(7.8 * k), duration: 3.5, ease: 'sine.inOut' }, 0)         // slow drift
-    // 2–3.5s: rear lights ignite from the centre outward
+    blade.x.value = 5; blade.i.value = 0;
+    // 0.5–2.3s: total darkness, then a single light blade sweeps across and draws the car's lines
+    t.to(blade.i, { value: 1.6, duration: .3, ease: 'power1.in' }, .5)
+     .to(blade.x, { value: -5, duration: 1.8, ease: 'sine.inOut' }, .5)
+     .to(blade.i, { value: 0, duration: .45, ease: 'power1.out' }, 1.9)
+     .to(backdrop.material, { opacity: .55, duration: 2, ease: 'power2.out' }, 1.2)
+     .to(state, { cx: .9 * k, cz: -(7.0 * k), duration: 3.4, ease: 'sine.inOut' }, 0)
+    // 2–3.4s: rear lights ignite from the centre outward, studio comes up underneath
      .to(tail.uInt, { value: 14, duration: 1.2, ease: 'power2.in' }, 2)
-     .to(tail.uProg, { value: 1, duration: 1.5, ease: 'power1.inOut' }, 2)
-    // 3.5–5s: push in low toward the rear; through the backfires the camera sweeps across so each outlet is seen in profile
-     .to(state, { cx: portrait ? -1.5 : -1.9, cy: portrait ? .64 : .76, cz: -(portrait ? 8.4 : 4.9), lx: 0, ly: portrait ? .6 : .68, lz: -2.3, fov: portrait ? 32 : 28, duration: .95, ease: 'power3.inOut' }, 3.5)
+     .to(tail.uProg, { value: 1, duration: 1.4, ease: 'power1.inOut' }, 2)
+     .to(scene, { environmentIntensity: 1, duration: 1.6, ease: 'power2.inOut' }, 2.2)
+     .to(key, { intensity: 1.1, duration: 1.6, ease: 'power2.inOut' }, 2.2)
+     .to(rimL, { intensity: .6, duration: 1.6, ease: 'power2.inOut' }, 2.2)
+     .to(backdrop.material, { opacity: 1, duration: 1.4 }, 3.2)
+    // 3.4–5.2s: push in low to the rear; through the backfires the camera sweeps across so each outlet is seen in profile
+     .to(state, { cx: portrait ? -1.5 : -1.9, cy: portrait ? .64 : .76, cz: -(portrait ? 8.4 : 4.9), lx: 0, ly: portrait ? .6 : .68, lz: -2.3, fov: portrait ? 32 : 28, duration: 1.05, ease: 'power3.inOut' }, 3.4)
      .to(state, { cx: portrait ? 1.1 : 1.45, cy: portrait ? .66 : .8, duration: .75, ease: 'power2.inOut' }, 4.5)
-    // 5–7s: settle + hand over to the page
-     .to(state, { cx: portrait ? .7 : .9, cz: -(portrait ? 8.2 : 4.8), duration: 1.6, ease: 'sine.out' }, 5.4);
+    // 5.3–7s: rise and pull back into the homepage hero framing — no cut, the car stays live behind the page
+     .to(state, { ...hero, duration: 1.7, ease: 'power2.inOut' }, 5.3);
     if (logo) {
-      t.fromTo(logo.wrap, { opacity: 0 }, { opacity: 1, duration: .9, ease: 'power2.out' }, 5)
-       .fromTo(logo.h, { letterSpacing: '.7em', filter: 'blur(10px)', y: 6 }, { letterSpacing: '.4em', filter: 'blur(0px)', y: 0, duration: 1.3, ease: 'power3.out' }, 5)
-       .fromTo(logo.line, { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: 'power3.inOut' }, 5.25)
-       .fromTo(logo.sub, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .8, ease: 'power2.out' }, 5.55);
+      // logo forged by the big backfire: appears white-hot, cools to steel, then makes way for the page
+      t.set(logo.h, { '--hot': 1 }, 0)
+       .fromTo(logo.wrap, { opacity: 0 }, { opacity: 1, duration: .18, ease: 'power2.out' }, 4.78)
+       .fromTo(logo.h, { letterSpacing: '.55em', filter: 'blur(6px)' }, { letterSpacing: '.4em', filter: 'blur(0px)', duration: .9, ease: 'power3.out' }, 4.78)
+       .to(logo.h, { '--hot': 0, duration: 1.5, ease: 'power2.inOut' }, 4.95)
+       .fromTo(logo.line, { scaleX: 0 }, { scaleX: 1, duration: 1, ease: 'power3.inOut' }, 5.05)
+       .fromTo(logo.sub, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .7, ease: 'power2.out' }, 5.35)
+       .to(logo.wrap, { opacity: 0, y: -14, duration: .7, ease: 'power2.in' }, 6.15);
     }
     return t;
+  }
+
+  /* ---------- live hero (after the intro): slow orbit, cursor parallax, scroll dolly; ~30 fps, paused off-screen ---------- */
+  let heroOn = false, paused = false, lastF = 0, base = null;
+  const ptr = { x: 0, y: 0, tx: 0, ty: 0 }; let scrollP = 0;
+  function heroLoop(now) {
+    if (disposed || !heroOn) return; raf = requestAnimationFrame(heroLoop);
+    if (paused || now - lastF < 33) return; lastF = now;
+    ptr.x += (ptr.tx - ptr.x) * .07; ptr.y += (ptr.ty - ptr.y) * .07;
+    const s = now / 1000 - heroT0, orbit = Math.sin(s * .16) * .35;
+    state.cx = base.cx + orbit + ptr.x * .45; state.cy = base.cy + ptr.y * .18 + scrollP * .5;
+    state.cz = base.cz + Math.cos(s * .16) * .2 - scrollP * 1.4; state.lx = base.lx; state.ly = base.ly; state.lz = base.lz; state.fov = base.fov;
+    render();
+  }
+  let heroT0 = 0;
+  function enterHero() {
+    if (heroOn || disposed) return; heroOn = true; base = heroPose(innerWidth / innerHeight < .9); Object.assign(state, base);
+    tail.uInt.value = 14; tail.uProg.value = 1; scene.environmentIntensity = 1; key.intensity = 1.1; rimL.intensity = .6; backdrop.material.opacity = 1; blade.i.value = 0;
+    cancelAnimationFrame(raf); heroT0 = performance.now() / 1000; raf = requestAnimationFrame(heroLoop);
   }
 
   const audio = createAudio();
@@ -232,12 +299,17 @@ export async function init({ canvas, modelUrl, onProgress }) {
   return {
     parts, scene, camera, renderer, audio, state, render,
     play(opts) { tl = buildTimeline(opts); loop(); tl.play(0); return tl; },
+    enterHero, heroPose,
+    setPointer(x, y) { ptr.tx = x; ptr.ty = y; },
+    setScroll(p) { scrollP = Math.max(0, Math.min(1, p)); },
+    setPaused(p) { paused = p; },
     seek(time, opts) { if (!tl) { tl = buildTimeline(opts || {}); } tl.pause(); tl.time(time); render(); },
     pick(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), camera); const h = rc.intersectObjects(car.children.length ? [car] : [], true)[0]; return h && { p: h.point.toArray().map(v => +v.toFixed(3)), mat: h.object.material.name }; },
-    skip() { tl?.progress(1); },
+    skip() { if (tl) { tl.progress(1); } enterHero(); },
     stop() { tl?.kill(); audio.stop(); },
+    stopAudio() { audio.mute(); audio.stop(); },
     dispose() {
-      disposed = true; audio.dispose(); cancelAnimationFrame(raf); removeEventListener('resize', resize); tl?.kill();
+      disposed = true; heroOn = false; audio.dispose(); cancelAnimationFrame(raf); removeEventListener('resize', resize); tl?.kill();
       scene.traverse(o => { o.geometry?.dispose(); const ms = [].concat(o.material || []); ms.forEach(m => { Object.values(m).forEach(v => v?.isTexture && v.dispose()); m.dispose(); }); });
       scene.environment?.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
     }

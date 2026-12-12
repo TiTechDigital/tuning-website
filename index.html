@@ -14,16 +14,19 @@
 <body class="locked">
 
 <!-- ================= INTRO (3D, lazy-loaded) ================= -->
-<div id="intro" aria-label="Hapja e faqes" role="presentation">
+<!-- live 3D layer: plays the intro, then stays behind the homepage as the hero backdrop -->
+<div id="backdrop" aria-hidden="true">
   <div class="poster" id="poster"></div>
   <canvas id="stage"></canvas>
   <div class="vignette"></div>
+</div>
+<div id="intro" aria-label="Hapja e faqes" role="presentation">
   <div class="scrim"></div>
   <div class="loader" aria-hidden="true"><i id="loadbar"></i></div>
   <div class="logo" id="logo">
-    <h1>REI TUNING</h1>
+    <h1 data-text="REI TUNING">REI TUNING</h1>
     <div class="line"></div>
-    <p>Performance &amp; Precision</p>
+    <p>Fuqi &middot; Precizion &middot; Pasion</p>
   </div>
   <button id="sound" class="sound" type="button" aria-pressed="false" hidden><i></i><span>Ndiz zërin</span></button>
   <button id="skip" class="skip" type="button">Skip ›</button>

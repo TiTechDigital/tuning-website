@@ -1,8 +1,9 @@
-// Boot for the cinematic intro. The 3D bundle (Three.js + GSAP + the GLB) is lazy-loaded after the page has
-// painted, so the homepage markup below is never blocked. Any failure/slow load falls back to a still frame.
+// Boot for the cinematic intro. The 3D bundle (Three.js + GSAP + the GLB) is lazy-loaded after the page has painted,
+// so the homepage is never blocked. The intro ends by landing on the hero framing and the car stays live behind the page.
+// Any failure/slow load falls back to a still frame rendered from the same model.
 (() => {
   const $ = id => document.getElementById(id);
-  const intro = $('intro'), canvas = $('stage'), poster = $('poster'), bar = $('loadbar');
+  const intro = $('intro'), stage = $('backdrop'), canvas = $('stage'), poster = $('poster'), bar = $('loadbar');
   const logo = { wrap: $('logo'), h: $('logo').querySelector('h1'), line: $('logo').querySelector('.line'), sub: $('logo').querySelector('p') };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const saveData = navigator.connection && (navigator.connection.saveData || /(^|-)2g$/.test(navigator.connection.effectiveType || ''));
@@ -29,13 +30,25 @@
   function leave() { if (leaving) return; leaving = true; intro.classList.add('leaving'); startSite(); }
   function finish() {
     if (finished) return; finished = true; clearTimeout(timer); leave();
-    intro.classList.add('done'); ctl?.audio.mute(); ctl?.audio.stop();
-    setTimeout(() => { ctl?.dispose(); intro.remove(); }, 1300);
+    ctl?.stopAudio();
+    if (ctl) { ctl.skip(); liveHero(); }                                      // land on (or jump to) the hero framing, keep rendering
+    setTimeout(() => intro.classList.add('done'), 1000);
+  }
+
+  // the live 3D hero: cursor parallax, scroll dolly, paused when off-screen or the tab is hidden
+  function liveHero() {
+    const hero = document.querySelector('.hero');
+    let onScreen = true;
+    const sync = () => ctl.setPaused(!onScreen || document.hidden);
+    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }, { threshold: 0 }).observe(hero);
+    document.addEventListener('visibilitychange', sync);
+    addEventListener('scroll', () => ctl.setScroll(scrollY / innerHeight), { passive: true });
+    if (matchMedia('(pointer:fine)').matches) addEventListener('pointermove', e => ctl.setPointer(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)), { passive: true });
   }
 
   // high-quality still (rendered from the same GLB) + the same logo reveal, no WebGL needed
   function fallback() {
-    if (finished) return; ctl?.stop(); intro.classList.add('fallback', 'logo-on');
+    if (finished) return; ctl?.stop(); intro.classList.add('fallback', 'logo-on'); stage.classList.add('fallback');
     const L = logo; L.wrap.style.transition = 'opacity 1.2s ease .5s'; requestAnimationFrame(() => { L.wrap.style.opacity = 1; L.line.style.transition = 'transform 1.2s ease .9s'; L.line.style.transform = 'scaleX(1)'; L.sub.style.transition = 'opacity 1s ease 1.3s'; L.sub.style.opacity = 1; });
     setTimeout(leave, reduce ? 3200 : 4000); setTimeout(finish, reduce ? 4400 : 5400);
   }
@@ -47,11 +60,11 @@
       const mod = await import('./assets/js/intro3d.js');
       const c = await mod.init({ canvas, modelUrl: 'assets/models/bmw-m4-gt3.glb', onProgress: p => bar.style.setProperty('--p', Math.max(.05, p)) });
       if (finished || intro.classList.contains('fallback')) return c.dispose();
-      clearTimeout(timer); ctl = c; intro.classList.add('live');
-      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, ctl: c, seek: t => c.seek(t, { logo, onProgress: x => { if (x >= 5) intro.classList.add('logo-on'); else intro.classList.remove('logo-on'); } }) }; return; }   // debug: freeze on a frame
+      clearTimeout(timer); ctl = c; intro.classList.add('live'); stage.classList.add('live');
+      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, ctl: c, seek: t => c.seek(t, { logo, onProgress: x => intro.classList.toggle('logo-on', x >= 4.75 && x < 6.2) }) }; return; }   // debug: freeze on a frame
       c.play({
         logo,
-        onProgress: t => { ctl.audio.update(t); if (t >= 5 && !intro.classList.contains('logo-on')) intro.classList.add('logo-on'); if (t >= 6) leave(); },
+        onProgress: t => { ctl.audio.update(t); intro.classList.toggle('logo-on', t >= 4.75 && t < 6.2); if (t >= 6.3) leave(); },
         onDone: finish
       });
       setupSound();
@@ -72,8 +85,8 @@
     snd.addEventListener('click', async e => { e.stopPropagation(); if (ctl.audio.enabled) { soundWanted = false; ctl.audio.mute(); paint(false); } else { soundWanted = true; paint(await ctl.audio.enable()); } });
   }
 
-  $('skip').addEventListener('click', () => { ctl?.stop(); finish(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') { ctl?.stop(); finish(); } });
+  $('skip').addEventListener('click', () => finish());
+  addEventListener('keydown', e => { if (e.key === 'Escape') finish(); });
   // lazy: let the page paint first
   const go = () => 'requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 600 }) : setTimeout(boot, 120);
   document.readyState === 'complete' ? go() : addEventListener('load', go, { once: true });
