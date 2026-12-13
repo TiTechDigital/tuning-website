@@ -274,11 +274,13 @@ export async function init({ canvas, modelUrl, onProgress }) {
   const state = { cx: 0, cy: 0, cz: 0, lx: 0, ly: 0, lz: 0, fov: 30 };
   const setCam = () => { camera.position.set(state.cx, state.cy, state.cz); camera.fov = state.fov; look.set(state.lx, state.ly, state.lz); camera.lookAt(look); camera.updateProjectionMatrix(); };
   const resize = () => {
-    driveFrame = null; dirty = true;
+    if (heroOn) {                                     // live page: ignore the mobile toolbar showing/hiding (height-only jitter)
+      if (innerWidth === VW && Math.abs(innerHeight - VH) < 160) return;
+      VW = innerWidth; VH = innerHeight; base = heroPose(VW / VH < .9); driveFrame = null; laneKey = ''; snapHero(); dirty = true; return;
+    }
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
     if (mirror) mirror.getRenderTarget().setSize(w * renderer.getPixelRatio() * .5, h * renderer.getPixelRatio() * .5);
-    if (heroOn) { base = heroPose(w / h < .9); Object.assign(state, base); }
-    else setCam();
+    setCam();
   };
   addEventListener('resize', resize);
 
@@ -332,27 +334,36 @@ export async function init({ canvas, modelUrl, onProgress }) {
   }
 
   /* ---------- live page (after the intro) ----------
-     The page is a stack of opaque sections with transparent "windows" between them (the hero is one too). Each visible
-     window is rendered into its own screen strip (scissor), so two windows can be on screen at once without a cut:
-       hero   → the car parked in its hero framing (static)
-       lane i → a car from the garage drives side-on across the studio, position tied to scroll, wheels rolling
+     Everything scrolls natively with the page (no fixed canvas repositioned after each scroll → no jitter):
+       hero   → the parked car is rendered once into a still image that lives inside the hero section
+       lane i → the WebGL canvas itself is moved into the car strip being shown; a car from the garage drives side-on
+                across it, its position tied to scroll, wheels rolling
      Frames are only drawn when something changed (scroll, resize, a car still easing into place). */
-  let heroOn = false, paused = false, base = null, dirty = true;
-  let regions = [];                                   // [{ kind:'hero'|'lane', lane, p, top, bottom }] in CSS px
+  let heroOn = false, paused = false, base = null, dirty = false;
+  let VW = innerWidth, VH = innerHeight, heroShot = null, laneKey = '';
+  let lane = null;                                    // { lane, p, el } — the strip the canvas currently lives in
   let driveFrame = null; const laneState = {};
+  const pr = () => renderer.getPixelRatio();
   function placeCar(holder, x, z, rotY) {
     holder.position.set(x, 0, z); holder.rotation.y = rotY;
     contact.position.set(x, .012, z); contact.rotation.z = rotY;
     key.position.set(x - 4, 9, z - 5); key.target.position.set(x, 0, z - .5); key.target.updateMatrixWorld();
   }
   function showOnly(h) { hero.visible = h === hero; garage.forEach(g => g.holder && (g.holder.visible = g.holder === h)); contact.visible = !!h; }
-  function heroSetup() {
+  // render the hero framing once (full viewport) and copy it into the hero's own 2D canvas
+  function snapHero() {
+    if (!heroShot) return;
+    renderer.setSize(VW, VH, false); camera.clearViewOffset(); camera.aspect = VW / VH;
+    if (mirror) mirror.getRenderTarget().setSize(VW * pr() * .5, VH * pr() * .5);
     showOnly(hero); placeCar(hero, 0, 0, 0); heroWheels.forEach(w => (w.pivot.rotation.x = 0)); scene.fog.density = .045;
-    Object.assign(state, base); return true;
+    Object.assign(state, base); setCam(); renderer.render(scene, camera);
+    heroShot.width = renderer.domElement.width; heroShot.height = renderer.domElement.height;
+    heroShot.style.height = VH + 'px'; heroShot.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    laneKey = '';
   }
   // side-on tracking shot: camera on the car's +X side, car travels along Z (screen-horizontal)
   function driveSetup() {
-    const portrait = innerWidth / innerHeight < .9, fov = portrait ? 34 : 26, t = Math.tan(fov * Math.PI / 360), asp = innerWidth / innerHeight;
+    const portrait = VW / VH < .9, fov = portrait ? 34 : 26, t = Math.tan(fov * Math.PI / 360), asp = VW / VH;
     const D = Math.max(10, (portrait ? 2.9 : 3.8) / (t * asp)), halfW = D * t * asp;
     return { fov, D, edge: (halfW + 3) / .8 };
   }
@@ -363,8 +374,8 @@ export async function init({ canvas, modelUrl, onProgress }) {
     const f = driveFrame ||= driveSetup();
     const st = laneState[r.lane] ||= { p: r.p, z: null, ang: 0 };
     if (Math.abs(r.p - st.p) > .6) st.p = r.p;
-    st.p += (r.p - st.p) * .14; const moving = Math.abs(r.p - st.p) > .0005; if (!moving) st.p = r.p;
-    const x = st.p * 2 - 1, k = .55 * x + .45 * x * x * x;       // eases through the middle of the window
+    st.p += (r.p - st.p) * .18; const moving = Math.abs(r.p - st.p) > .0004; if (!moving) st.p = r.p;
+    const x = st.p * 2 - 1, k = .55 * x + .45 * x * x * x;       // eases through the middle of the strip
     const dir = r.lane % 2 ? -1 : 1;                                 // alternate left→right / right→left
     const z = -dir * k * f.edge, rotY = dir > 0 ? Math.PI : 0;       // screen-right = -Z from this side; nose leads
     if (st.z !== null) st.ang += (z - st.z) * (rotY ? -1 : 1);       // distance rolled forward
@@ -374,33 +385,30 @@ export async function init({ canvas, modelUrl, onProgress }) {
     state.cx = f.D; state.cy = .95; state.cz = z * .2; state.lx = 0; state.ly = .42; state.lz = z * .2; state.fov = f.fov;
     return moving;
   }
-  function drawRegions() {
-    const H = innerHeight, W = innerWidth; let again = false;
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, W, H); renderer.setClearColor(scene.background); renderer.clear();
-    for (const r of regions) {
-      const top = Math.max(0, r.top), bottom = Math.min(H, r.bottom); if (bottom - top < 1) continue;
-      if (r.kind === 'hero') heroSetup(); else again = laneSetup(r) || again;
-      // a full-screen viewport moved with the band (hero: aligned to its top; car strips: centred on the strip), so the car
-      // scrolls with the page and always sits in the middle of its strip; the scissor clips it to the strip
-      const vpTop = r.kind === 'hero' ? r.top : (r.top + r.bottom) / 2 - H / 2;
-      renderer.setViewport(0, H - vpTop - H, W, H);
-      renderer.setScissor(0, H - bottom, W, bottom - top);
-      setCam(); renderer.render(scene, camera);
+  function drawLane() {
+    const el = lane.el, cv = renderer.domElement;
+    if (cv.parentNode !== el) { el.appendChild(cv); cv.style.opacity = 1; laneKey = ''; }
+    const h = Math.max(1, el.offsetHeight), key2 = VW + 'x' + h + 'x' + VH;
+    if (key2 !== laneKey) {
+      laneKey = key2; renderer.setSize(VW, h, false); camera.aspect = VW / VH;
+      if (mirror) mirror.getRenderTarget().setSize(VW * pr() * .5, h * pr() * .5);
     }
-    renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+    const again = laneSetup(lane);
+    // same framing as a full-screen shot, cropped to the strip around the screen centre → the car sits mid-strip
+    setCam(); camera.setViewOffset(VW, VH, 0, VH / 2 - h / 2, VW, h);
+    renderer.render(scene, camera);
     return again;
   }
   function liveLoop() {
     if (disposed || !heroOn) return; raf = requestAnimationFrame(liveLoop);
-    if (paused || !dirty) return; dirty = false;
-    if (drawRegions()) dirty = true;
+    if (paused || !dirty || !lane) return; dirty = false;
+    if (drawLane()) dirty = true;
   }
   function enterHero() {
-    if (heroOn || disposed) return; heroOn = true; base = heroPose(innerWidth / innerHeight < .9); Object.assign(state, base);
+    if (heroOn || disposed) return; heroOn = true; VW = innerWidth; VH = innerHeight; base = heroPose(VW / VH < .9); Object.assign(state, base);
     tail.uInt.value = 14; tail.uProg.value = 1; scene.environmentIntensity = 1; key.intensity = 1.1; rimL.intensity = .6; backdrop.material.opacity = 0; blade.i.value = 0;
     rigs.forEach(r => { r.light.intensity = 0; r.flame.visible = r.flash.visible = false; });     // no flames outside the intro
-    regions = [{ kind: 'hero', top: 0, bottom: innerHeight }]; dirty = true;
+    setCam(); renderer.render(scene, camera);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(liveLoop);
   }
   // garage: GLBs listed in assets/models/garage.json; the intro's BMW is reused, anything else loads when its window approaches
@@ -426,7 +434,9 @@ export async function init({ canvas, modelUrl, onProgress }) {
     enterHero, heroPose,
     setGarage(list) { garage.length = 0; list.forEach(spec => garage.push({ spec })); },
     preload(i) { const g = garage[i % Math.max(1, garage.length)]; if (g) loadCar(g); },
-    setRegions(list) { regions = list; dirty = true; },
+    // move the hero still into the page (call once the intro is over)
+    mountHero(cv) { heroShot = cv; snapHero(); },
+    setLane(l) { lane = l; if (l) dirty = true; },
     setPaused(p) { paused = p; dirty = true; },
     seek(time, opts) { if (!tl) { tl = buildTimeline(opts || {}); } tl.pause(); tl.time(time); render(); },
     pick(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), camera); const h = rc.intersectObjects(car.children.length ? [car] : [], true)[0]; return h && { p: h.point.toArray().map(v => +v.toFixed(3)), mat: h.object.material.name }; },

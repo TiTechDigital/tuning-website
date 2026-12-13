@@ -39,19 +39,21 @@
   // Each visible transparent band is passed to the 3D module as a screen strip; nothing renders while sections cover the canvas.
   function liveHero() {
     const hero = document.querySelector('.hero'), lanes = [...document.querySelectorAll('.lane')];
+    // the parked hero car becomes a still inside the hero, so it scrolls with the page
+    const shot = document.createElement('canvas'); shot.className = 'hero-shot'; shot.setAttribute('aria-hidden', 'true');
+    hero.prepend(shot); ctl.mountHero(shot); stage.classList.add('off');
     let queued = false;
     const update = () => {
       queued = false; const vh = innerHeight;
       ctl.setPaused(document.hidden); if (document.hidden) return;
-      const regions = [], hr = hero.getBoundingClientRect();
-      if (hr.bottom > 0 && hr.top < vh) regions.push({ kind: 'hero', top: hr.top, bottom: hr.bottom });
+      let best = null, bestVis = 0;
       lanes.forEach(el => {
         const r = el.getBoundingClientRect(), i = +el.dataset.lane;
-        const p = Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh)));
-        if (r.bottom > 0 && r.top < vh) regions.push({ kind: 'lane', lane: i, p, top: r.top, bottom: r.bottom });
-        if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(i);       // fetch the next car before its window opens
+        const vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+        if (vis > bestVis) { bestVis = vis; best = { lane: i, p: Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh))), el }; }
+        if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(i);       // fetch the next car before its strip appears
       });
-      ctl.setRegions(regions);
+      ctl.setLane(best);
     };
     const q = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
     addEventListener('scroll', q, { passive: true }); addEventListener('resize', q); document.addEventListener('visibilitychange', q);

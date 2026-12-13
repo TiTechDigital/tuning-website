@@ -17,7 +17,10 @@ h1,h2,h3,h4,.brand,.btn,.n,.hud,.gate-logo,.title p{font-family:Oswald,sans-seri
 body.locked main,body.locked .foot{opacity:0}
 main,.foot{transition:opacity 1.1s ease}
 /* garage windows: transparent bands between the opaque sections; a car drives across the 3D canvas behind them */
-.lane{display:none;position:relative;height:clamp(300px,58vh,560px);pointer-events:none;background:linear-gradient(var(--bg),rgba(5,5,5,0) 14%,rgba(5,5,5,0) 86%,var(--bg))}
+.lane{display:none;position:relative;height:clamp(300px,58vh,560px);pointer-events:none;overflow:hidden}
+.lane::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(var(--bg),rgba(5,5,5,0) 14%,rgba(5,5,5,0) 86%,var(--bg))}
+.hero-shot{position:absolute;left:0;top:0;width:100%;display:block;pointer-events:none}
+#backdrop.off{display:none}
 @media (max-aspect-ratio:1/1){.lane{height:clamp(140px,20vh,230px)}}
 body.drive .lane{display:block}
 
