@@ -371,7 +371,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
     st.z = z;
     showOnly(g.holder); placeCar(g.holder, 0, z, rotY); scene.fog.density = .045 * Math.min(1, 10 / f.D);
     g.wheels.forEach(w => (w.pivot.rotation.x = st.ang / w.r));
-    state.cx = f.D; state.cy = 1.05; state.cz = z * .2; state.lx = 0; state.ly = .62; state.lz = z * .2; state.fov = f.fov;
+    state.cx = f.D; state.cy = .95; state.cz = z * .2; state.lx = 0; state.ly = .42; state.lz = z * .2; state.fov = f.fov;
     return moving;
   }
   function drawRegions() {
@@ -381,10 +381,14 @@ export async function init({ canvas, modelUrl, onProgress }) {
     for (const r of regions) {
       const top = Math.max(0, r.top), bottom = Math.min(H, r.bottom); if (bottom - top < 1) continue;
       if (r.kind === 'hero') heroSetup(); else again = laneSetup(r) || again;
+      // a full-screen viewport moved with the band (hero: aligned to its top; car strips: centred on the strip), so the car
+      // scrolls with the page and always sits in the middle of its strip; the scissor clips it to the strip
+      const vpTop = r.kind === 'hero' ? r.top : (r.top + r.bottom) / 2 - H / 2;
+      renderer.setViewport(0, H - vpTop - H, W, H);
       renderer.setScissor(0, H - bottom, W, bottom - top);
       setCam(); renderer.render(scene, camera);
     }
-    renderer.setScissorTest(false);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
     return again;
   }
   function liveLoop() {

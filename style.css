@@ -17,7 +17,8 @@ h1,h2,h3,h4,.brand,.btn,.n,.hud,.gate-logo,.title p{font-family:Oswald,sans-seri
 body.locked main,body.locked .foot{opacity:0}
 main,.foot{transition:opacity 1.1s ease}
 /* garage windows: transparent bands between the opaque sections; a car drives across the 3D canvas behind them */
-.lane{display:none;position:relative;height:130vh;pointer-events:none;--p:0;background:linear-gradient(var(--bg),rgba(5,5,5,0) 22vh,rgba(5,5,5,0) calc(100% - 22vh),var(--bg))}
+.lane{display:none;position:relative;height:clamp(300px,58vh,560px);pointer-events:none;background:linear-gradient(var(--bg),rgba(5,5,5,0) 14%,rgba(5,5,5,0) 86%,var(--bg))}
+@media (max-aspect-ratio:1/1){.lane{height:clamp(140px,20vh,230px)}}
 body.drive .lane{display:block}
 
 #intro{position:fixed;inset:0;z-index:100;background:#050505;transition:opacity .9s ease,background-color .6s ease}
@@ -80,12 +81,12 @@ body.ready .nav{opacity:1;transition:opacity 1s .3s,background .3s}
 .scroll{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font:11px Oswald;letter-spacing:.4em;color:#555}
 .scroll::after{content:"";display:block;width:1px;height:40px;background:linear-gradient(#555,transparent);margin:10px auto 0}
 
-.section{padding:clamp(70px,10vw,140px) clamp(18px,6vw,90px);background:var(--bg)}
+.section{padding:clamp(44px,5.5vw,84px) clamp(18px,6vw,90px);background:var(--bg)}
 .section.dark{background:#080809;border-block:1px solid var(--line)}
 .wrap{max-width:1200px;margin:auto}
 .wrap.center{text-align:center}.wrap.center .lead{margin-inline:auto}
 h3{font-size:clamp(32px,5vw,64px);font-weight:600;text-transform:uppercase;line-height:1.05;margin-bottom:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--bg);margin-top:56px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--bg);margin-top:40px}
 .card{background:var(--bg);padding:38px 32px;transition:background .3s;position:relative;box-shadow:0 0 0 1px var(--line)}
 .card:hover{background:#0e0e10}
 .card::after{content:"";position:absolute;left:0;top:0;height:2px;width:0;background:var(--red);transition:width .4s}
