@@ -44,7 +44,7 @@ addEventListener('pageshow',function(e){if(e.persisted)top()});})();
     <a href="#sherbimet">Shërbimet</a>
     <a href="#dyno">Dyno</a>
     <a href="#procesi">Procesi</a>
-    <a href="#kontakt" class="btn btn-sm">Kontakt</a>
+    <a href="#kontakt">Kontakt</a>
   </nav>
 </header>
 
@@ -52,38 +52,31 @@ addEventListener('pageshow',function(e){if(e.persisted)top()});})();
   <section class="hero" aria-labelledby="hero-h">
     <div class="hero-bg"></div>
     <div class="hero-in">
-      <h1 id="hero-h"><span>Fuqi që ndihet.</span><span class="dim">Precizion që vërtetohet.</span></h1>
-      <p class="lead">Chiptuning, remap ECU, shkarkime dhe setup për makinën tënde. Çdo ndryshim matet në dyno para se ta marrësh në rrugë.</p>
-      <div class="actions">
-        <a class="btn" href="#kontakt">Rezervo një termin</a>
-        <a class="link" href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">Punimet në Instagram</a>
-      </div>
+      <h1 id="hero-h">Më shumë fuqi, <em>e matur.</em></h1>
+      <p class="lead">Remap ECU, Stage 1 deri në 3, shkarkime dhe diagnostikë. Çdo makinë kalon në dyno para dhe pas, që të shohësh saktë çfarë fitove.</p>
+      <p class="go"><a class="cta" href="#kontakt">Rezervo një termin</a> <span>ose shiko <a href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">punimet në Instagram</a></span></p>
     </div>
   </section>
 
   <div class="lane" data-lane="0" aria-hidden="true"></div>
 
-  <section id="sherbimet" class="section split" aria-labelledby="s-h">
-    <div class="side">
-      <h2 id="s-h">Shërbimet</h2>
-      <p class="muted">Nga një remap i pastër deri te një ndërtim i plotë. Të gjitha nën të njëjtin çati, me të njëjtat matje.</p>
-    </div>
-    <dl class="ledger">
-      <div><dt>Remap ECU</dt><dd>Software i shkruar për motorin tënd: më shumë fuqi dhe çift, gaz më i mprehtë, kufijtë e sigurisë të paprekur.</dd></div>
-      <div><dt>Stage 1, 2 dhe 3</dt><dd>Stage 1 vetëm me software. Stage 2 dhe 3 me downpipe, intercooler, turbo dhe injektorë sipas qëllimit.</dd></div>
-      <div><dt>Shkarkime dhe pops</dt><dd>Sisteme shkarkimi dhe zë i kalibruar. Pops në lift-off vetëm aty ku i do dhe aq sa i do.</dd></div>
-      <div><dt>Testim në dyno</dt><dd>Matje para dhe pas në të njëjtat kushte. Merr fletën me kurbën e fuqisë dhe çiftit.</dd></div>
-      <div><dt>Diagnostikë</dt><dd>Lexim gabimesh, kontroll sensorësh dhe log-e në rrugë, që problemet të gjenden para se të bëhen të shtrenjta.</dd></div>
-      <div><dt>Setup i personalizuar</dt><dd>Ndërrimet e marshit, kontrolli i tërheqjes dhe reagimi i gazit sipas mënyrës si e ngas.</dd></div>
+  <section id="sherbimet" class="section" aria-labelledby="s-h">
+    <h2 id="s-h">Çfarë bëjmë</h2>
+    <dl class="menu">
+      <dt>Remap ECU</dt><dd>Software i shkruar për motorin tënd. Më shumë fuqi dhe çift, gaz më i mprehtë, kufijtë e sigurisë të paprekur.</dd>
+      <dt>Stage 1, 2, 3</dt><dd>Stage 1 vetëm me software. Për 2 dhe 3 shtohen downpipe, intercooler, turbo e injektorë, sipas asaj që kërkon.</dd>
+      <dt>Shkarkime</dt><dd>Sistem shkarkimi dhe zë i kalibruar. Pops në lift-off vetëm nëse i do, dhe aq sa i do.</dd>
+      <dt>Dyno</dt><dd>Matje para dhe pas në të njëjtat kushte, me fletën e kurbës në dorë.</dd>
+      <dt>Diagnostikë</dt><dd>Lexim gabimesh, sensorë dhe log-e në rrugë, që një problem i vogël të mos bëhet i shtrenjtë.</dd>
     </dl>
   </section>
 
   <div class="lane" data-lane="1" aria-hidden="true"></div>
 
-  <section id="dyno" class="section sheet" aria-labelledby="d-h">
-    <div class="sheet-head">
-      <h2 id="d-h">Fleta e dyno-s</h2>
-      <p class="muted">Nuk të japim një numër maksimal. Të japim të gjithë kurbën, nga 2000 deri në 7000 rrotullime, para dhe pas.</p>
+  <section id="dyno" class="section" aria-labelledby="d-h">
+    <div class="dyno-txt">
+      <h2 id="d-h">Kurba, jo një numër</h2>
+      <p>Një shifër maksimale nuk tregon si ecën makina. Prandaj të japim të gjithë kurbën nga 2000 deri në 7000 rrotullime: <span class="g">gri</span> është origjinalja, <span class="r">e kuqja</span> pas kalibrimit.</p>
     </div>
     <figure class="dyno reveal">
       <svg viewBox="0 0 900 320" role="img" aria-labelledby="dyno-t">
@@ -93,52 +86,32 @@ addEventListener('pageshow',function(e){if(e.persisted)top()});})();
           <path class="stock" d="M60.0 220.7 L76.4 218.8 L92.8 216.1 L109.2 213.1 L125.6 209.9 L142.0 206.5 L158.4 202.9 L174.8 199.2 L191.2 195.4 L207.6 191.6 L224.0 187.7 L240.4 183.7 L256.8 179.8 L273.2 175.8 L289.6 171.8 L306.0 167.9 L322.4 164.0 L338.8 160.1 L355.2 156.3 L371.6 152.6 L388.0 148.9 L404.4 145.4 L420.8 141.9 L437.2 138.5 L453.6 135.3 L470.0 132.2 L486.4 129.2 L502.8 126.4 L519.2 123.7 L535.6 121.1 L552.0 118.7 L568.4 116.5 L584.8 114.5 L601.2 112.6 L617.6 111.0 L634.0 109.5 L650.4 108.2 L666.8 107.1 L683.2 106.2 L699.6 105.5 L716.0 105.0 L732.4 104.7 L748.8 104.6 L765.2 104.9 L781.6 106.0 L798.0 107.8 L814.4 110.3 L830.8 113.5 L847.2 117.4 L863.6 122.0 L880.0 127.4"/>
           <path class="tuned" d="M60.0 197.4 L76.4 195.2 L92.8 192.0 L109.2 188.4 L125.6 184.6 L142.0 180.5 L158.4 176.2 L174.8 171.8 L191.2 167.3 L207.6 162.7 L224.0 158.0 L240.4 153.3 L256.8 148.6 L273.2 144.0 L289.6 139.3 L306.0 134.6 L322.4 130.1 L338.8 125.5 L355.2 121.1 L371.6 116.8 L388.0 112.5 L404.4 108.4 L420.8 104.5 L437.2 100.6 L453.6 97.0 L470.0 93.5 L486.4 90.2 L502.8 87.0 L519.2 84.1 L535.6 81.4 L552.0 78.8 L568.4 76.5 L584.8 74.5 L601.2 72.6 L617.6 71.0 L634.0 69.6 L650.4 68.5 L666.8 67.6 L683.2 67.0 L699.6 66.6 L716.0 66.5 L732.4 66.8 L748.8 67.6 L765.2 69.0 L781.6 70.9 L798.0 73.4 L814.4 76.5 L830.8 80.1 L847.2 84.3 L863.6 89.0 L880.0 94.3"/>
         </svg>
-      <figcaption>
-        <span class="key"><i class="k-stock"></i>Origjinale</span>
-        <span class="key"><i class="k-tuned"></i>Pas kalibrimit</span>
-        <small>Shembull ilustrues, jo matja e një makine konkrete.</small>
-      </figcaption>
+      <figcaption>Shembull ilustrues, jo matja e një makine konkrete.</figcaption>
     </figure>
   </section>
 
   <div class="lane" data-lane="2" aria-hidden="true"></div>
 
-  <section id="procesi" class="section" aria-labelledby="p-h">
+  <section id="procesi" class="section prose" aria-labelledby="p-h">
     <h2 id="p-h">Si ecën puna</h2>
-    <ol class="track">
-      <li><b>Kontroll</b><span>Diagnostikë dhe një matje fillestare në dyno. Nëse makina s'është gati për tuning, ta themi që në fillim.</span></li>
-      <li><b>Kalibrim</b><span>Software i përshtatur për motorin, karburantin dhe pjesët që ka makina jote.</span></li>
-      <li><b>Verifikim</b><span>Matje e dytë në dyno dhe provë në rrugë. Rregullojmë derisa kurba të jetë e pastër.</span></li>
-      <li><b>Dorëzim</b><span>Makina kthehet me fletën e dyno-s dhe garanci pune.</span></li>
-    </ol>
+    <p>Makina vjen fillimisht për <strong>kontroll</strong>: diagnostikë dhe një matje në dyno. Nëse nuk është gati për tuning, ta themi që atë ditë, jo pasi të kesh paguar.</p>
+    <p>Pastaj vjen <strong>kalibrimi</strong>, i përshtatur për motorin, karburantin dhe pjesët që ka realisht makina jote. Pa skedarë të gatshëm nga interneti.</p>
+    <p>Në fund e <strong>matim përsëri</strong> dhe e provojmë në rrugë. E dorëzojmë vetëm kur kurba del e pastër, bashkë me fletën e dyno-s.</p>
   </section>
 
   <div class="lane" data-lane="3" aria-hidden="true"></div>
 
-  <section id="kontakt" class="section split contact" aria-labelledby="c-h">
-    <div class="side">
-      <h2 id="c-h">Kontakt</h2>
-      <p class="muted">Termine merremi vetëm me mesazh, që të përgatitemi për makinën tënde para se të vish.</p>
-      <a class="btn" href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">Shkruaj në Instagram</a>
-    </div>
-    <div class="card-note">
-      <p class="note-h">Në mesazh na shkruaj:</p>
-      <ul class="checklist">
-        <li>Markën, modelin dhe vitin</li>
-        <li>Motorin dhe kutinë e marshit</li>
-        <li>Pjesët që janë ndërruar deri tani</li>
-        <li>Çfarë do të arrish: më shumë fuqi, zë, apo përdorim në pistë</li>
-      </ul>
-      <p class="handle">@rei.tuning</p>
-    </div>
+  <section id="kontakt" class="section contact" aria-labelledby="c-h">
+    <h2 id="c-h">Terminet merren me mesazh</h2>
+    <a class="handle" href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">@rei.tuning</a>
+    <p>Shkruaj markën, modelin dhe vitin, motorin dhe kutinë e marshit, çfarë është ndërruar deri tani dhe çfarë kërkon nga makina. Kështu kur të vish, jemi gati.</p>
   </section>
   <div class="lane" data-lane="4" aria-hidden="true"></div>
 </main>
 
 <footer class="foot">
-  <span class="brand">REI<span>TUNING</span></span>
-  <small>© <span id="yr"></span> REI Tuning</small>
-  <a class="link" href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">Instagram</a>
+  <span>REI Tuning, © <span id="yr"></span></span>
+  <a href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">Instagram</a>
 </footer>
 
 <script src="intro.js" defer></script>
