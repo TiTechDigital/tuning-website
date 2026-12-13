@@ -4,7 +4,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const intro = $('intro'), stage = $('backdrop'), canvas = $('stage'), poster = $('poster'), bar = $('loadbar');
-  const logo = { wrap: $('logo'), h: $('logo').querySelector('h1'), line: $('logo').querySelector('.line'), sub: $('logo').querySelector('p') };
+  const logo = { wrap: $('logo'), h: $('logo').querySelector('.mark'), line: $('logo').querySelector('.line'), sub: $('logo').querySelector('p') };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const saveData = navigator.connection && (navigator.connection.saveData || /(^|-)2g$/.test(navigator.connection.effectiveType || ''));
   let ctl = null, soundWanted = true, finished = false, leaving = false, siteStarted = false, timer = 0;

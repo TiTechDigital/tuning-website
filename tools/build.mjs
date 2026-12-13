@@ -8,4 +8,5 @@ for (const f of ['index.html', 'style.css', 'intro.js']) await cp(f, `public/${f
 await cp('assets/models', 'public/assets/models', { recursive: true, filter: s => !s.endsWith('.md') });
 await cp('assets/audio', 'public/assets/audio', { recursive: true, filter: s => !s.endsWith('.md') }).catch(() => {});
 await cp('assets/img', 'public/assets/img', { recursive: true });
+await cp('assets/fonts', 'public/assets/fonts', { recursive: true });
 console.log('built → public/');
