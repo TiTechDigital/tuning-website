@@ -128,6 +128,7 @@ export function createAudio() {
     get enabled() { return enabled; },
     get state() { return ctx ? ctx.state : 'none'; },
     get usingSample() { return !!sample; },
+    wave(d) { if (!an) return false; an.getByteTimeDomainData(d); return true; },   // live waveform for the sound control's scope
     level() { if (!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return m / 128; },
     async enable() {
       if (!ctx && !buildContext()) return false;

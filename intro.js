@@ -134,11 +134,29 @@
 
   // ---- sound: try to start straight away; browsers usually need a gesture, so the first click/tap/key (or the button) turns it on
   const snd = $('sound');
-  const paint = on => { snd.classList.toggle('on', on); snd.setAttribute('aria-pressed', on); snd.querySelector('span').textContent = on ? 'Zëri ndezur' : 'Ndiz zërin'; };
+  const paint = on => { snd.classList.toggle('on', on); snd.setAttribute('aria-pressed', on); snd.querySelector('span').textContent = on ? 'Fik zërin' : 'Ndiz zërin'; };
+  // the sound control is a small oscilloscope of the real engine audio: flat when silent, alive when the engine runs
+  function scope() {
+    const cv = snd.querySelector('canvas'), g = cv.getContext('2d'), buf = new Uint8Array(512), W = cv.width, H = cv.height;
+    const draw = () => {
+      if (intro.classList.contains('done')) return;
+      g.clearRect(0, 0, W, H);
+      const live = ctl && ctl.audio.enabled && ctl.audio.wave(buf);
+      g.beginPath();
+      for (let x = 0; x <= W; x++) {
+        const v = live ? (buf[Math.floor(x / W * 255)] - 128) / 128 : 0;
+        const y = H / 2 - Math.max(-1, Math.min(1, v * 3.4)) * (H / 2 - 1.5);
+        x ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.lineWidth = 1.5; g.strokeStyle = live ? '#e3312b' : '#6f6e6a'; g.stroke();
+      requestAnimationFrame(draw);
+    };
+    draw();
+  }
   // only a real recording is played (assets/audio/rei-engine.mp3); without one the intro stays silent and shows no sound button
   async function setupSound() {
     try { const r = await fetch('assets/audio/rei-engine.mp3', { method: 'HEAD' }); if (!r.ok || !/audio|octet/.test(r.headers.get('content-type') || '')) return; } catch (_) { return; }
-    snd.hidden = false; paint(false);
+    snd.hidden = false; paint(false); scope();
     const turnOn = async () => { if (!soundWanted) return false; const ok = await ctl.audio.enable(); paint(ok); if (ok) off(); return ok; };
     const gestures = ['pointerdown', 'keydown', 'touchstart'];
     const handler = e => { if (e.target.closest && e.target.closest('#skip')) return; turnOn(); };
