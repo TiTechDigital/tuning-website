@@ -89,12 +89,28 @@ body.ready .nav{opacity:1;transition:opacity 1s .3s,background .3s}
 .section{padding:clamp(56px,7vw,112px) max(var(--gut),calc((100vw - 1240px)/2));background:var(--bg)}
 h2{font-size:clamp(15px,1.2vw,17px);font-weight:600;font-stretch:100%;color:var(--mut);letter-spacing:0;margin-bottom:clamp(24px,3vw,40px)}
 
-/* services: big names, the explanation sits beside each one */
-.menu{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:clamp(24px,5vw,80px);row-gap:clamp(14px,1.6vw,22px);align-items:center}
-.menu dt{font-size:clamp(34px,4.6vw,70px);font-weight:800;line-height:1;letter-spacing:-.03em;transition:color .2s}
-.menu dd{color:var(--mut);max-width:40ch}
-@media (hover:hover){.menu dt:hover{color:var(--red)}}
-@media(max-width:760px){.menu{grid-template-columns:1fr;row-gap:8px}.menu dd{margin-bottom:22px}}
+/* services: workshop job cards */
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px}
+.card{grid-column:span 2}
+@media(min-width:981px){.card:nth-child(n+4){grid-column:span 3}}
+.card{position:relative;display:flex;flex-direction:column;padding:0;background:
+  repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 4px),#0b0b0c;
+  border:1px solid #26272b;border-top:3px solid var(--red);transition:transform .2s,border-color .2s}
+.card::before,.card::after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--fg);pointer-events:none;opacity:.85}
+.card::before{left:-1px;bottom:-1px;border-width:0 0 2px 2px}
+.card::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+.card header{display:flex;justify-content:space-between;padding:14px 22px;font:12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);border-bottom:1px dashed #33343a}
+.card h3{font-size:clamp(24px,2.2vw,32px);font-weight:800;font-stretch:112%;letter-spacing:-.02em;line-height:1.05;padding:22px 22px 0}
+.card p{color:var(--mut);padding:12px 22px 26px;flex:1}
+.card footer{display:grid;grid-template-columns:1fr 1fr;border-top:1px dashed #33343a;position:relative}
+.card footer::before,.card footer::after{content:"";position:absolute;top:-8px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:1px solid #26272b}
+.card footer::before{left:-8px}.card footer::after{right:-8px}
+.card footer span{display:block;padding:14px 22px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.card footer span+span{border-left:1px dashed #33343a}
+.card footer b{display:block;margin-top:4px;font:500 13px var(--sans);letter-spacing:0;text-transform:none;color:var(--fg)}
+@media (hover:hover){.card:hover{transform:translateY(-4px);border-color:#3a3b41}.card:hover h3{color:var(--red)}}
+@media(max-width:980px){.card{grid-column:span 3}.card:last-child{grid-column:1/-1}}
+@media(max-width:620px){.cards{grid-template-columns:1fr}.card,.card:last-child{grid-column:auto}}
 
 /* dyno */
 .dyno-txt{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,5vw,80px);align-items:baseline}
