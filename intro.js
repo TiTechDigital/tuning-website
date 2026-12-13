@@ -122,10 +122,10 @@
       const c = await mod.init({ canvas, modelUrl: 'assets/models/bmw-m4-gt3.glb', onProgress: p => bar.style.setProperty('--p', Math.max(.05, p)) });
       if (finished || intro.classList.contains('fallback')) return c.dispose();
       clearTimeout(timer); ctl = c; intro.classList.add('live'); stage.classList.add('live'); setupGarage(c);
-      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, ctl: c, seek: t => c.seek(t, { logo, onProgress: x => intro.classList.toggle('logo-on', x >= 4.75 && x < 6.2) }) }; return; }   // debug: freeze on a frame
+      if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, ctl: c, seek: t => c.seek(t, { logo, onProgress: x => intro.classList.toggle('logo-on', x >= 4.78 && x < 6.2) }) }; return; }   // debug: freeze on a frame
       c.play({
         logo,
-        onProgress: t => { ctl.audio.update(t); intro.classList.toggle('logo-on', t >= 4.75 && t < 6.2); if (t >= 6.3) leave(); },
+        onProgress: t => { ctl.audio.update(t); intro.classList.toggle('logo-on', t >= 4.78 && t < 6.2); if (t >= 6.3) leave(); },
         onDone: finish
       });
       setupSound();

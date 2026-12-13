@@ -3,7 +3,8 @@
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Backfire / overrun events shared by sound and flames: [time(s), size 0..1]
 // [time, size, side]  side: 0 = left outlet (+X), 1 = right outlet (-X), 2 = both
-export const EVENTS = [[4.56, .3, 0], [4.63, .38, 0], [4.7, .45, 0], [4.75, 1, 2], [4.86, .42, 1], [4.93, .55, 1], [5.0, .45, 1], [5.08, .32, 2], [5.2, .24, 1]];
+export const EVENTS = [[4.0, .35, 0], [4.04, .5, 1], [4.1, .45, 0], [4.13, .6, 1], [4.17, .7, 0], [4.2, .65, 1], [4.25, .45, 0], [4.32, .35, 1],   // anti-lag crackle on the rev (matches the recording)
+  [4.73, .55, 0], [4.785, 1, 2], [4.86, .5, 1], [4.95, .45, 0], [5.06, .35, 1], [5.18, .25, 0]];                                     // lift-off pops, the big one forges the logo
 // RPM curve over the timeline (seconds)
 export const rpmAt = t => {
   if (t < 3.0) return 0;

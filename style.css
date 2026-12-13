@@ -36,7 +36,7 @@ body.drive .lane{display:block}
 #intro.live,#intro.fallback{background:transparent}
 #intro.leaving{opacity:0;pointer-events:none}
 #intro.done{display:none}
-.scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 55% at 50% 50%,rgba(2,2,3,.78),rgba(2,2,3,.45) 75%,rgba(2,2,3,.55));opacity:0;transition:opacity 1s ease}
+.scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 44% 24% at 50% 50%,rgba(2,2,3,.72),rgba(2,2,3,.35) 60%,rgba(2,2,3,0) 100%);opacity:0;transition:opacity 1s ease}
 #intro.logo-on .scrim{opacity:1}
 .loader{position:absolute;left:50%;top:50%;width:min(220px,50vw);height:1px;background:#1b1c1f;transform:translate(-50%,-50%);overflow:hidden;transition:opacity .6s}
 .loader i{display:block;height:100%;width:100%;background:#8a8d94;transform:scaleX(var(--p,.05));transform-origin:left;transition:transform .4s ease}

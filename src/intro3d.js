@@ -19,49 +19,88 @@ const OUTLETS = [
 const FLAME_GLSL = `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.1+vec2(3.1,1.7);a*=.5;}return v;}
-vec3 ramp(float t){ vec3 c=mix(vec3(0.),vec3(.35,.03,0.),smoothstep(0.,.2,t));
-  c=mix(c,vec3(1.,.32,.03),smoothstep(.15,.45,t)); c=mix(c,vec3(1.,.72,.22),smoothstep(.4,.72,t)); return mix(c,vec3(1.,.95,.8),smoothstep(.7,1.,t)); }`;
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.07+vec2(3.1,1.7);a*=.5;}return v;}
+// blackbody-ish ramp: deep red → orange → yellow → white-hot
+vec3 ramp(float t){ vec3 c=mix(vec3(0.),vec3(.55,.04,0.),smoothstep(0.,.18,t));
+  c=mix(c,vec3(1.,.3,.02),smoothstep(.14,.4,t)); c=mix(c,vec3(1.,.66,.12),smoothstep(.36,.62,t)); c=mix(c,vec3(1.,.9,.55),smoothstep(.6,.82,t)); return mix(c,vec3(1.,1.,.94),smoothstep(.82,1.,t)); }`;
+// a backfire jet: shoots out of the tip in ~25 ms, ragged turbulent licks, white-hot core, then lifts off the tip and burns out
 function makeFlame() {
   const geo = new THREE.PlaneGeometry(1, 1); geo.translate(.5, 0, 0);                      // root at origin, +X = flame axis
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide,
-    uniforms: { uI: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } },
+    uniforms: { uI: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uLift: { value: 0 }, uFace: { value: 1 }, uBreak: { value: 0 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `precision highp float;varying vec2 vUv;uniform float uI,uT,uSeed;${FLAME_GLSL}
+    fragmentShader: `precision highp float;varying vec2 vUv;uniform float uI,uT,uSeed,uLift,uFace,uBreak;${FLAME_GLSL}
       void main(){
         float u=vUv.x, v=vUv.y*2.-1.;
-        float wp=(.10+.62*pow(u,.75))*(1.-smoothstep(.55,1.,u));                     // blooms then pinches off
-        vec2 q=vec2(u*3.2-uT*11., v*2.3+uSeed);
-        float n=fbm(q+fbm(q*1.4+uT*2.)*.9);
-        float d=abs(v)/max(wp,.001)+(n-.5)*.9*u;
-        float body=smoothstep(1.,.15,d)*pow(1.-u,1.25)*smoothstep(0.,.03,u);
-        float heat=clamp(body*(.55+.9*n)*(.35+.9*uI)*1.15,0.,1.);
-        vec3 col=ramp(heat);
-        col=mix(col,vec3(.35,.5,1.),smoothstep(.2,0.,u)*.55*uI);                   // blue base of a backfire
-        gl_FragColor=vec4(col,clamp(heat*1.4,0.,1.)*clamp(uI*1.6,0.,1.));
+        float wp=(.07+.5*pow(u,.7))*(1.-smoothstep(.62,1.,u));                     // jet cone that pinches into a ragged tip
+        vec2 q=vec2(u*4.2-uT*34.+uSeed*1.7, v*2.6+uSeed*3.1);
+        vec2 w=vec2(fbm(q*1.3+vec2(uT*6.,0.)),fbm(q*1.3+vec2(4.2,uT*5.)));
+        float n=fbm(q+w*1.6);                                                          // domain-warped turbulence
+        float d=abs(v+(w.y-.5)*.55*u)/max(wp,.001);                                  // licks wander sideways downstream
+        float edge=(n-.45)*(1.5+2.2*uBreak)*(.25+u);                                                // erosion grows toward the tip
+        float body=smoothstep(1.05,.35,d-edge)*smoothstep(0.,.02,u)*(1.-smoothstep(.72,1.,u+(n-.5)*.35));
+        body*=smoothstep(uLift,uLift+.18,u+(n-.5)*.2);                                // dying flames detach from the outlet
+        body*=smoothstep(.2,.5,fbm(q*.7+w)+.62-.75*uBreak);                            // and tear into separate tongues as they age
+        float core=exp(-d*d*9.)*(1.-smoothstep(.05,.5,u))*smoothstep(.0,.04,u)*(1.-uBreak);      // white-hot jet core near the tip
+        float heat=clamp((body*(.25+1.05*n)*(1.-.6*u)+core*.85)*(.4+.6*uI),0.,1.);
+        heat=pow(heat,1.15);
+        heat*=smoothstep(1.,.7,abs(v))*uFace;                                         // never show the quad's edges
+        vec3 col=ramp(heat)*(.95+.45*heat);                                           // boost the hot core only: no hue clipping
+        col+=vec3(.25,.4,1.)*core*smoothstep(.1,0.,u)*.7*uI*(1.-uLift);               // blue ignition at the pipe
+        gl_FragColor=vec4(col*clamp(uI*1.8,0.,1.),1.);
       }`
   });
   const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 10; return m;
 }
-function makeFlash() {          // initial detonation bloom right at the outlet
+function makeFlash() {          // detonation bloom right at the outlet
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
     uniforms: { uI: { value: 0 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);mv.xy+=position.xy*modelMatrix[0].x;gl_Position=projectionMatrix*mv;}',
-    fragmentShader: 'precision highp float;varying vec2 vUv;uniform float uI;void main(){float r=length(vUv-.5)*2.;float a=exp(-r*r*5.5)*uI;gl_FragColor=vec4(vec3(1.,.62,.25)*a*1.1+vec3(.5,.6,1.)*exp(-r*r*40.)*uI*.5,clamp(a,0.,1.));}'
+    fragmentShader: 'precision highp float;varying vec2 vUv;uniform float uI;void main(){float r=length(vUv-.5)*2.;float a=exp(-r*r*6.)*uI;vec3 c=vec3(1.,.55,.18)*a*1.4+vec3(1.,.95,.85)*exp(-r*r*45.)*uI*1.6;gl_FragColor=vec4(c,1.);}'
   })); m.renderOrder = 11; return m;
 }
-// flame envelope for one outlet as a pure function of timeline time (deterministic → seekable)
+// sparks: glowing fuel/carbon embers thrown out with every pop; positions are a pure function of time (seekable)
+function makeSparks(max) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(max), 1));
+  g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(max), 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    uniforms: { uScale: { value: 600 } },
+    vertexShader: 'attribute float aA,aS;varying float vA;uniform float uScale;void main(){vA=aA;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=max(1.5,aS*uScale/-mv.z);gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'precision highp float;varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(exp(-r*r*9.)+.25*smoothstep(1.,.3,r))*vA;vec3 c=mix(vec3(1.,.28,.03),vec3(1.,.92,.6),vA*vA);gl_FragColor=vec4(c*a*2.4,1.);}'
+  }));
+  m.frustumCulled = false; m.renderOrder = 12; return m;
+}
+// smoke: dark, unburnt-fuel puffs that roll out after each pop and hang in the air
+function makeSmoke() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, fog: false,
+    uniforms: { uA: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uHot: { value: 0 } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `precision highp float;varying vec2 vUv;uniform float uA,uT,uSeed,uHot;${FLAME_GLSL}
+      void main(){vec2 p=vUv-.5;float r=length(p)*2.;float n=fbm(p*3.4+vec2(uSeed*7.,uT*.6+uSeed));
+        float a=smoothstep(1.,.2,r+(n-.5)*.9)*(.45+.8*n)*uA;
+        vec3 c=mix(vec3(.05,.045,.04),vec3(.55,.2,.05),uHot*smoothstep(.6,0.,r));
+        gl_FragColor=vec4(c,clamp(a,0.,.85));}`
+  }));
+  m.renderOrder = 9; m.visible = false; return m;
+}
+const hash = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+// flame state for one outlet as a pure function of timeline time (deterministic → seekable)
 function flameAt(t, side) {
-  let I = 0, big = 0;
-  for (const [te, sz, sd] of EVENTS) {
+  let I = 0, big = 0, age = 1, sz = 0;
+  for (const [te, s, sd] of EVENTS) {
     if (sd !== 2 && sd !== side) continue;
     const dt = t - te; if (dt < 0) continue;
-    const tau = .05 + .17 * sz, v = Math.min(1, dt / .022) * Math.exp(-dt / tau) * (.45 + .75 * sz) * (sd === 2 ? 1 : 1);
-    I = Math.max(I, v); if (sz > .9) big = Math.max(big, Math.exp(-dt / .22));
+    const tau = .045 + .16 * s, v = Math.min(1, dt / .012) * Math.exp(-dt / tau) * (.5 + .8 * s);
+    if (v > I) { I = v; age = dt; sz = s; }
+    if (s > .9) big = Math.max(big, Math.exp(-dt / .25));
   }
-  return { I, big };
+  return { I, big, age, sz };
 }
 
 /* ---------- procedural HDR studio (float values > 1, prefiltered with PMREM) ---------- */
@@ -195,27 +234,72 @@ export async function init({ canvas, modelUrl, onProgress }) {
   // light blade: a tall, thin softbox (virtual, behind the camera) that sweeps across — evaluated analytically in the paint
   // shader as a true mirror reflection, so the streak runs along the real body curvature at zero cost
   const blade = { x: { value: 6 }, i: { value: 0 } };
+  const SPARKS = 900, PUFFS = 3;
+  const sparks = makeSparks(SPARKS); scene.add(sparks);
   const rigs = OUTLETS.map(o => {
-    const flame = makeFlame(), flash = makeFlash(), light = new THREE.PointLight(0xff8a3c, 0, 8, 2);
-    flash.position.copy(o.tip).addScaledVector(o.axis, .1); light.position.copy(o.tip).addScaledVector(o.axis, .35); scene.add(flame, flash, light);
-    return { o, flame, flash, light };
+    const flame = makeFlame(), flame2 = makeFlame(), flash = makeFlash(), light = new THREE.PointLight(0xff7a2a, 0, 4.5, 2);
+    flash.position.copy(o.tip).addScaledVector(o.axis, .08); light.position.copy(o.tip).addScaledVector(o.axis, .45); scene.add(flame, flame2, flash, light);
+    const p1 = new THREE.Vector3().crossVectors(o.axis, new THREE.Vector3(0, 1, 0)).normalize(), p2 = new THREE.Vector3().crossVectors(o.axis, p1).normalize();
+    const smoke = []; for (let i = 0; i < EVENTS.length * PUFFS; i++) { const s = makeSmoke(); scene.add(s); smoke.push(s); }
+    return { o, flame, flame2, flash, light, p1, p2, smoke };
   });
-  const _a = new THREE.Vector3(), _s = new THREE.Vector3(), _z = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
+  const _a = new THREE.Vector3(), _s = new THREE.Vector3(), _z = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
   let curT = 0;
+  function placeJet(mesh, o, L, W, twist) {          // cylindrical billboard along the exhaust axis; the second copy is turned for volume
+    _a.copy(o.axis); _c.copy(camera.position).sub(o.tip); _s.crossVectors(_a, _c).normalize(); _z.crossVectors(_a, _s).normalize();
+    if (twist) { const c = Math.cos(twist), s = Math.sin(twist); _v.copy(_s).multiplyScalar(c).addScaledVector(_z, s); _z.multiplyScalar(c).addScaledVector(_s, -s); _s.copy(_v); }
+    _m.makeBasis(_a.multiplyScalar(L), _s.multiplyScalar(W), _z); _m.setPosition(o.tip); mesh.matrix.copy(_m); mesh.matrixWorldNeedsUpdate = true;
+    _c.normalize(); mesh.material.uniforms.uFace.value = THREE.MathUtils.smoothstep(Math.abs(_z.dot(_c)), .15, .55);   // edge-on planes fade out
+  }
   function updateFlame(t) {
-    let bigMax = 0;
-    rigs.forEach(({ o, flame, flash, light }, side) => {
-      const { I, big } = flameAt(t, side); bigMax = Math.max(bigMax, big);
-      const fl = I > 0 ? .86 + .28 * Math.random() : 1, k = I * fl;
-      flame.visible = flash.visible = I > .004; light.intensity = k * 44;
-      if (!flame.visible) return;
-      // cylindrical billboard: long axis = exhaust direction, face rotates around it toward the camera
-      _a.copy(o.axis); _c.copy(camera.position).sub(o.tip); _s.crossVectors(_a, _c).normalize(); _z.crossVectors(_a, _s).normalize();
-      const L = .3 + 1.2 * Math.pow(Math.min(1, k), .85), W = .2 + .45 * Math.min(1, k);
-      _m.makeBasis(_a.multiplyScalar(L), _s.multiplyScalar(W), _z); _m.setPosition(o.tip); flame.matrix.copy(_m); flame.matrixWorldNeedsUpdate = true;
-      flame.material.uniforms.uI.value = k; flame.material.uniforms.uT.value = t; flame.material.uniforms.uSeed.value = (Math.floor(t * 40) + side * 3) % 7;
-      flash.material.uniforms.uI.value = Math.pow(I, 1.4) * .55; flash.scale.setScalar(.3 + .5 * Math.min(1, k));
+    let bigMax = 0, n = 0;
+    const pos = sparks.geometry.attributes.position.array, al = sparks.geometry.attributes.aA.array, sz = sparks.geometry.attributes.aS.array;
+    rigs.forEach(({ o, flame, flame2, flash, light, p1, p2, smoke }, side) => {
+      const f = flameAt(t, side); bigMax = Math.max(bigMax, f.big);
+      const fl = f.I > 0 ? .78 + .44 * hash(Math.floor(t * 90) + side * 17) : 1, k = f.I * fl;   // violent flicker
+      const on = f.I > .004; flame.visible = flame2.visible = flash.visible = on;
+      light.intensity = k * 60 + f.big * 20;
+      if (on) {
+        const reach = 1 - Math.exp(-f.age / .022);                                     // shoots out of the pipe
+        const L = (.3 + (.7 + 1.15 * f.sz) * Math.pow(Math.min(1, k), .7)) * reach, W = .16 + (.3 + .45 * f.sz) * Math.min(1, k);
+        const lift = Math.min(.85, Math.max(0, (f.age - .03 - .06 * f.sz) * 4.5));      // burns out away from the outlet
+        placeJet(flame, o, L, W, 0); placeJet(flame2, o, L * .92, W * .8, 1.2);
+        for (const [m, sd] of [[flame, 0], [flame2, 3]]) {
+          const u = m.material.uniforms; u.uI.value = k * (sd ? .7 : 1); u.uT.value = t; u.uSeed.value = (Math.floor(t * 30) * 1.37 + side * 3 + sd) % 11; u.uLift.value = lift; u.uBreak.value = Math.min(1, f.age / (.07 + .06 * f.sz));
+        }
+        flash.material.uniforms.uI.value = Math.pow(f.I, 1.3) * (.45 + .35 * f.sz) * (1 - lift); flash.scale.setScalar(.35 + .8 * Math.min(1, k) * (.6 + .6 * f.sz));
+      }
+      // sparks and smoke from every pop of this outlet
+      let si = 0;
+      EVENTS.forEach(([te, s, sd], ei) => {
+        if (sd !== 2 && sd !== side) { si += PUFFS; return; }
+        const dt = t - te;
+        const count = Math.round(20 + 90 * s);
+        for (let i = 0; i < count && n < SPARKS; i++) {
+          const id = ei * 977 + i * 13 + side * 5003, life = .22 + .55 * hash(id + 1);
+          if (dt < 0 || dt > life) continue;
+          const sp = (5 + 11 * hash(id + 2)) * (.6 + .7 * s), ang = hash(id + 3) * 6.2832, cone = .08 + .32 * Math.pow(hash(id + 4), 1.6), tau = .16 + .2 * hash(id + 5);
+          const dist = sp * tau * (1 - Math.exp(-dt / tau));
+          _v.copy(o.axis).addScaledVector(p1, Math.cos(ang) * cone).addScaledVector(p2, Math.sin(ang) * cone).normalize();
+          const j = n * 3; pos[j] = o.tip.x + _v.x * dist; pos[j + 1] = o.tip.y + _v.y * dist - 3.2 * dt * dt + .15 * dt; pos[j + 2] = o.tip.z + _v.z * dist;
+          al[n] = Math.pow(1 - dt / life, 1.3) * (.6 + .4 * hash(id + 6) * (1 - dt / life)); sz[n] = .005 + .012 * Math.pow(hash(id + 7), 2); n++;
+        }
+        for (let pI = 0; pI < PUFFS; pI++, si++) {
+          const m = smoke[si], d = dt - .03 - pI * .04, life = 1.2 + .5 * s;
+          if (d < 0 || d > life || s < .3) { m.visible = false; continue; }
+          const id = ei * 31 + pI * 7 + side * 101, x = d / life;
+          const out = (.4 + .9 * s) * (1 - Math.exp(-d / .18)) * (.6 + .5 * hash(id));
+          m.position.copy(o.tip).addScaledVector(o.axis, .15 + out).addScaledVector(p1, (hash(id + 1) - .5) * .4 * x).add(_v.set(0, .25 * d + .05 * pI, 0));
+          m.quaternion.copy(camera.quaternion); m.scale.setScalar((.25 + 1.1 * Math.pow(x, .6)) * (.6 + .6 * s));
+          const u = m.material.uniforms; u.uA.value = .55 * s * Math.min(1, d / .06) * Math.pow(1 - x, 1.6); u.uT.value = t; u.uSeed.value = hash(id + 2) * 10; u.uHot.value = Math.exp(-d / .08);
+          m.visible = true;
+        }
+      });
     });
+    al.fill(0, n); sparks.geometry.setDrawRange(0, n);
+    sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.aA.needsUpdate = sparks.geometry.attributes.aS.needsUpdate = true;
+    sparks.material.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    sparks.visible = n > 0;
     return bigMax;
   }
 
@@ -288,7 +372,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   let raf = 0, tl = null, disposed = false;
   const render = () => {
     setCam(); const t = tl ? tl.time() : curT; const big = updateFlame(t);
-    if (big > .02) camera.position.add(new THREE.Vector3((Math.random() - .5), (Math.random() - .5), 0).multiplyScalar(.012 * big));   // tiny impact shake
+    if (big > .02) camera.position.add(new THREE.Vector3((Math.random() - .5), (Math.random() - .5), 0).multiplyScalar(.024 * big));   // impact shake
     renderer.render(scene, camera);
   };
   const loop = () => { if (disposed || heroOn) return; render(); raf = requestAnimationFrame(loop); };
@@ -407,7 +491,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   function enterHero() {
     if (heroOn || disposed) return; heroOn = true; VW = innerWidth; VH = innerHeight; base = heroPose(VW / VH < .9); Object.assign(state, base);
     tail.uInt.value = 14; tail.uProg.value = 1; scene.environmentIntensity = 1; key.intensity = 1.1; rimL.intensity = .6; backdrop.material.opacity = 0; blade.i.value = 0;
-    rigs.forEach(r => { r.light.intensity = 0; r.flame.visible = r.flash.visible = false; });     // no flames outside the intro
+    rigs.forEach(r => { r.light.intensity = 0; r.flame.visible = r.flame2.visible = r.flash.visible = false; r.smoke.forEach(m => m.visible = false); }); sparks.visible = false;     // no flames outside the intro
     setCam(); renderer.render(scene, camera);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(liveLoop);
   }
