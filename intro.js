@@ -48,7 +48,6 @@
       lanes.forEach(el => {
         const r = el.getBoundingClientRect(), i = +el.dataset.lane;
         const p = Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh)));
-        el.style.setProperty('--p', p.toFixed(4)); el.style.setProperty('--o', Math.max(0, 1 - Math.abs(p - .5) * 3.2).toFixed(3));
         if (r.bottom > 0 && r.top < vh) regions.push({ kind: 'lane', lane: i, p, top: r.top, bottom: r.bottom });
         if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(i);       // fetch the next car before its window opens
       });
@@ -59,16 +58,12 @@
     update();
   }
 
-  // garage list (assets/models/garage.json) → captions + the 3D module; the windows only exist when the 3D page is live
+  // garage list (assets/models/garage.json) → the 3D module; the windows only exist when the 3D page is live
   async function setupGarage(c) {
     try {
       const cars = ((await (await fetch('assets/models/garage.json', { cache: 'no-cache' })).json()).cars || []).filter(x => x && x.file);
       if (!cars.length) return;
       c.setGarage(cars);
-      document.querySelectorAll('.lane').forEach(el => {
-        const car = cars[+el.dataset.lane % cars.length];
-        el.querySelector('.lane-name').textContent = car.name || ''; el.querySelector('.lane-tag').textContent = car.tag || '';
-      });
       document.body.classList.add('drive');
     } catch (e) { console.warn('garage unavailable', e); }
   }

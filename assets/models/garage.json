@@ -1,6 +1,7 @@
 {
-  "_doc": "Cars that drive across the page between the sections, in order (the list repeats if there are more windows than cars). file = GLB in this folder; length = real length in metres (the model is scaled to it); rotY = degrees to turn the model so its nose points forward (try 0, 90, 180, -90); name/tag = caption.",
+  "_doc": "Cars that drive across the page at every section change, in order (the list repeats). file = GLB in this folder (prepare new ones with tools/optimize-car.mjs); length = real length in metres; rotY = degrees, only if a car drives backwards.",
   "cars": [
-    { "file": "bmw-m4-gt3.glb", "name": "BMW M4 GT3 EVO", "tag": "G82 · P58 Twin-Turbo · Race spec" }
+    { "file": "mercedes-amg-gt-black-series.glb", "length": 4.75 },
+    { "file": "bmw-m4-gt3.glb" }
   ]
 }

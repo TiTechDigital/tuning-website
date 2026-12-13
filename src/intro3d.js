@@ -130,7 +130,15 @@ function rigWheels(holder) {
 function tuneMaterials(root) {
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
-    [].concat(o.material || []).forEach(m => { if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .4); m.depthWrite = false; } });
+    o.material = [].concat(o.material || []).map(m => {
+      if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .4); m.depthWrite = false; }
+      if (/paint/i.test(m.name) && m.isMeshStandardMaterial) {                // body paint: real clear-coat like the hero car
+        const p = m.isMeshPhysicalMaterial ? m : new THREE.MeshPhysicalMaterial().copy(m); p.name = m.name;
+        p.clearcoat = 1; p.clearcoatRoughness = .05; p.roughness = Math.min(p.roughness, .38); return p;
+      }
+      return m;
+    });
+    if (o.material.length === 1) o.material = o.material[0];
   });
 }
 
