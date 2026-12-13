@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#050505">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// one-off still renderer for the service cards: ?car=file.glb&len=4.6&rot=0&px=&py=&pz=&tx=&ty=&tz=&fov=&w=&h=
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const q=new URLSearchParams(location.search),n=(k,d)=>q.has(k)?+q.get(k):d;
+const W=n('w',1200),H=n('h',800);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);document.body.append(r.domElement);
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=n('exp',1.0);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x050505);
+const pm=new THREE.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;sc.environmentIntensity=n('env',.55);
+const k=new THREE.DirectionalLight(0xfff1e0,n('key',2.2));k.position.set(n('lx',-3),n('ly',3),n('lz',2));sc.add(k);
+const rim=new THREE.DirectionalLight(0xff3a2a,n('rim',1.6));rim.position.set(3,1.5,-3);sc.add(rim);
+const g=await new Promise((res,rej)=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('/assets/models/'+q.get('car'),res,undefined,rej));
+const obj=g.scene,inner=new THREE.Group();inner.add(obj);obj.rotation.y=n('rot',0)*Math.PI/180;inner.updateMatrixWorld(true);
+let box=new THREE.Box3().setFromObject(inner),sz=box.getSize(new THREE.Vector3());
+if(sz.x>sz.z*1.15){obj.rotation.y+=Math.PI/2;inner.updateMatrixWorld(true);box.setFromObject(inner);box.getSize(sz);}
+inner.scale.setScalar(n('len',4.6)/Math.max(sz.x,sz.z));inner.updateMatrixWorld(true);box.setFromObject(inner);
+const c=box.getCenter(new THREE.Vector3());inner.position.set(-c.x,-box.min.y,-c.z);sc.add(inner);
+sc.traverse(o=>{if(o.isMesh&&o.material?.transmission){o.material.transmission=0;o.material.transparent=true;o.material.opacity=.35}});
+const cam=new THREE.PerspectiveCamera(n('fov',30),W/H,.05,60);cam.position.set(n('px',3),n('py',1),n('pz',3));cam.lookAt(n('tx',0),n('ty',.5),n('tz',0));
+r.render(sc,cam);window.__done=true;
+</script>

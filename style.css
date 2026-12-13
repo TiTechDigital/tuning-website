@@ -89,26 +89,36 @@ body.ready .nav{opacity:1;transition:opacity 1s .3s,background .3s}
 .section{padding:clamp(56px,7vw,112px) max(var(--gut),calc((100vw - 1240px)/2));background:var(--bg)}
 h2{font-size:clamp(15px,1.2vw,17px);font-weight:600;font-stretch:100%;color:var(--mut);letter-spacing:0;margin-bottom:clamp(24px,3vw,40px)}
 
-/* services: cards sized by importance, flat, real content only */
-.cards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
-.card{background:#0e0e10;border:1px solid #232427;border-radius:4px;padding:clamp(22px,2.6vw,36px);transition:border-color .2s}
+/* services: photographs from our own 3D garage, type set over them */
+.cards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.card{position:relative;overflow:hidden;background:#0e0e10;border:1px solid #232427;border-radius:3px;transition:border-color .2s}
 .card h3{font-size:clamp(22px,2vw,28px);font-weight:750;font-stretch:112%;letter-spacing:-.015em;line-height:1.1}
-.card p{color:var(--mut);margin-top:12px;max-width:46ch}
-.c-remap{grid-column:span 7;display:flex;flex-direction:column;justify-content:flex-end;min-height:360px}
-.c-remap h3{font-size:clamp(40px,4.6vw,68px);font-weight:800;letter-spacing:-.03em;line-height:1}
-.c-remap p{font-size:17px;max-width:52ch;margin-top:18px}
-.c-remap .aside{max-width:none;color:var(--fg);font-size:15px;margin-top:16px;padding-top:16px;border-top:1px solid #232427}
-.c-stage{grid-column:span 5;background:#131315}
-.c-stage table{width:100%;margin-top:22px;border-collapse:collapse}
-.c-stage th,.c-stage td{text-align:left;padding:14px 0;border-top:1px solid #26272b;vertical-align:top}
+.card p{color:#c4c3be;margin-top:10px;max-width:46ch}
+.card img{display:block;width:100%;height:100%;object-fit:cover}
+/* full-bleed photo cards: image fills, a dark ramp under the type keeps it readable */
+.c-remap,.c-exh,.c-dyno{display:flex;align-items:flex-end;min-height:clamp(340px,34vw,460px)}
+.c-remap img,.c-exh img,.c-dyno img{position:absolute;inset:0}
+.c-remap::after,.c-exh::after,.c-dyno::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,5,5,.94) 0%,rgba(5,5,5,.78) 32%,rgba(5,5,5,0) 68%)}
+.c-remap .txt,.c-exh .txt,.c-dyno .txt{position:relative;z-index:1;padding:clamp(20px,2.4vw,32px)}
+.c-remap{grid-column:span 7}.c-remap img{object-position:30% 40%}
+.c-remap::after{background:linear-gradient(0deg,rgba(5,5,5,.96) 0%,rgba(5,5,5,.88) 40%,rgba(5,5,5,.25) 66%,rgba(5,5,5,0) 82%),linear-gradient(90deg,rgba(5,5,5,.55),rgba(5,5,5,0) 55%)}
+.c-remap h3{font-size:clamp(38px,4.4vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.c-remap p{font-size:17px;max-width:54ch;margin-top:14px}
+.c-exh{grid-column:span 5}.c-exh img{object-position:35% 50%}
+.c-dyno{grid-column:span 7}.c-dyno img{object-position:50% 60%}
+/* stage: photograph above, the table below it on a flat surface */
+.c-stage{grid-column:span 5;display:flex;flex-direction:column;background:#131315}
+.c-stage img{height:clamp(170px,17vw,230px);flex:none;object-position:50% 55%}
+.c-stage .txt{padding:clamp(20px,2.4vw,30px)}
+.c-stage table{width:100%;margin-top:14px;border-collapse:collapse}
+.c-stage th,.c-stage td{text-align:left;padding:12px 0;border-top:1px solid #26272b;vertical-align:top}
 .c-stage th{width:30%;font-weight:700;color:var(--fg)}
 .c-stage td{color:var(--mut)}
-.c-exh{grid-column:span 5}
-.c-dyno{grid-column:span 7}
-.c-diag{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px clamp(20px,5vw,80px);align-items:baseline}
-.c-diag p{margin:0}
-@media (hover:hover){.card:hover{border-color:#3a3b41}}
-@media(max-width:980px){.c-remap,.c-stage,.c-exh,.c-dyno{grid-column:1/-1}.c-remap{min-height:0}.c-diag{grid-template-columns:1fr}.c-diag p{margin-top:12px}}
+.c-diag{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px clamp(20px,5vw,80px);align-items:baseline;padding:clamp(22px,2.6vw,34px)}
+.c-diag p{margin:0;color:var(--mut)}
+@media (hover:hover){.card:hover{border-color:#3d3e44}}
+@media(max-width:620px){.c-remap,.c-exh,.c-dyno{min-height:440px}}
+@media(max-width:980px){.c-remap,.c-stage,.c-exh,.c-dyno{grid-column:1/-1}.c-diag{grid-template-columns:1fr}.c-diag p{margin-top:12px}}
 
 /* dyno */
 .dyno-txt{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,5vw,80px);align-items:baseline}
