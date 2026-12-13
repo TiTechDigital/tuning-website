@@ -63,11 +63,35 @@ body.ready .nav{opacity:1;transition:opacity 1s .3s,background .3s}
 .nav.solid{background:rgba(5,5,5,.88);backdrop-filter:blur(12px)}
 .brand{font-weight:800;letter-spacing:.08em;font-size:18px;white-space:nowrap}
 .brand span{color:var(--red);font-weight:500;margin-left:.3em}
-.nav nav{display:flex;gap:clamp(18px,2.6vw,32px);font-size:15px}
-.nav nav a{color:var(--mut);transition:color .15s}
-.nav nav a:last-child{color:var(--fg)}
-@media (hover:hover){.nav nav a:hover{color:var(--fg)}}
-@media(max-width:700px){.nav nav a:not(:last-child){display:none}}
+.links{display:flex;gap:clamp(18px,2.6vw,32px);font-size:15px}
+.links a{position:relative;color:var(--mut);padding:6px 0;transition:color .15s}
+.links a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.links a[aria-current]{color:var(--fg)}.links a[aria-current]::after{transform:scaleX(1)}
+@media (hover:hover){.links a:hover{color:var(--fg)}}
+
+/* small screens: a real menu, full screen, set in the display face */
+.menu-btn{display:none;align-items:center;gap:12px;min-height:44px;padding:0 2px;background:none;border:0;color:var(--fg);font:500 15px var(--sans);cursor:pointer}
+.menu-btn i{position:relative;width:22px;height:9px}
+.menu-btn i::before,.menu-btn i::after{content:"";position:absolute;left:0;right:0;height:1.5px;background:currentColor;transition:transform .3s cubic-bezier(.2,.7,.2,1),top .3s}
+.menu-btn i::before{top:0}.menu-btn i::after{top:7.5px;left:8px}
+.menu-btn[aria-expanded="true"] i::before{top:3.75px;transform:rotate(45deg)}
+.menu-btn[aria-expanded="true"] i::after{top:3.75px;left:0;transform:rotate(-45deg)}
+@media(max-width:760px){.links{display:none}.menu-btn{display:inline-flex}}
+body.menu-open .nav{background:transparent;backdrop-filter:none}
+
+.menu{position:fixed;inset:0;z-index:49;display:flex;flex-direction:column;justify-content:space-between;padding:110px var(--gut) clamp(28px,6vh,48px);
+  background:linear-gradient(0deg,rgba(5,5,5,.2),#050505 62%),url(assets/img/card-exhaust.webp) 30% 100%/cover no-repeat,#050505;
+  opacity:0;transition:opacity .3s}
+.menu[hidden]{display:none}
+.menu.open{opacity:1}
+.menu nav{display:flex;flex-direction:column}
+.menu nav a{font-size:clamp(46px,14vw,96px);font-weight:800;font-stretch:125%;letter-spacing:-.035em;line-height:1.08;padding:4px 0;color:var(--fg);
+  opacity:0;transform:translateY(14px);transition:opacity .4s,transform .5s cubic-bezier(.2,.7,.2,1),color .15s}
+.menu.open nav a{opacity:1;transform:none}
+.menu.open nav a:nth-child(2){transition-delay:.05s,.05s,0s}.menu.open nav a:nth-child(3){transition-delay:.1s,.1s,0s}.menu.open nav a:nth-child(4){transition-delay:.15s,.15s,0s}
+.menu nav a[aria-current],.menu nav a:active{color:var(--red)}
+.menu-foot p{color:var(--mut);font-size:15px}
+.menu-foot a{display:inline-block;margin-top:4px;font-size:22px;font-weight:700;font-stretch:112%;border-bottom:1px solid var(--red);padding-bottom:2px}
 
 /* hero */
 .hero{position:relative;min-height:100vh;display:flex;align-items:flex-end;padding:120px var(--gut) clamp(56px,9vh,110px);overflow:hidden}

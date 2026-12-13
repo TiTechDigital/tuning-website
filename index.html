@@ -40,13 +40,27 @@ addEventListener('pageshow',function(e){if(e.persisted)top()});})();
 <!-- ================= SITE ================= -->
 <header class="nav" id="nav">
   <a class="brand" href="#top" aria-label="REI Tuning, fillimi">REI<span>TUNING</span></a>
-  <nav aria-label="Kryesore">
+  <nav class="links" aria-label="Kryesore">
     <a href="#sherbimet">Shërbimet</a>
     <a href="#dyno">Dyno</a>
     <a href="#procesi">Procesi</a>
     <a href="#kontakt">Kontakt</a>
   </nav>
+  <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span>Menu</span><i aria-hidden="true"></i></button>
 </header>
+
+<div class="menu" id="menu" hidden>
+  <nav aria-label="Menu">
+    <a href="#sherbimet">Shërbimet</a>
+    <a href="#dyno">Dyno</a>
+    <a href="#procesi">Procesi</a>
+    <a href="#kontakt">Kontakt</a>
+  </nav>
+  <div class="menu-foot">
+    <p>Takimet merren me mesazh në Instagram.</p>
+    <a href="https://www.instagram.com/rei.tuning" target="_blank" rel="noopener">@rei.tuning</a>
+  </div>
+</div>
 
 <main id="top">
   <section class="hero" aria-labelledby="hero-h">

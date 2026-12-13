@@ -18,12 +18,42 @@
     document.body.classList.remove('locked'); document.body.classList.add('ready');
     $('yr').textContent = new Date().getFullYear();
     const nav = $('nav'), on = () => nav.classList.toggle('solid', scrollY > 40); addEventListener('scroll', on, { passive: true }); on();
+    setupMenu();
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
     document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 3) * .08 + 's'; io.observe(el); });
     document.querySelectorAll('[data-count]').forEach(el => {
       const end = +el.dataset.count, t0 = performance.now() + 500;
       const tk = t => { const p = Math.min(1, Math.max(0, (t - t0) / 1600)); el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tk); }; requestAnimationFrame(tk);
     });
+  }
+
+  // header menu: full-screen on small screens; on every screen the link of the section in view is marked
+  function setupMenu() {
+    const btn = $('menu-btn'), menu = $('menu'), label = btn.querySelector('span');
+    const set = open => {
+      btn.setAttribute('aria-expanded', open); label.textContent = open ? 'Mbyll' : 'Menu';
+      document.body.classList.toggle('menu-open', open); document.documentElement.style.overflow = open ? 'hidden' : '';
+      if (open) { menu.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.add('open'))); menu.querySelector('a').focus({ preventScroll: true }); }
+      else { menu.classList.remove('open'); setTimeout(() => { if (btn.getAttribute('aria-expanded') === 'false') menu.hidden = true; }, 300); }
+    };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    menu.addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) set(false); });
+    addEventListener('keydown', e => {
+      if (btn.getAttribute('aria-expanded') !== 'true') return;
+      if (e.key === 'Escape') { set(false); btn.focus(); }
+      if (e.key === 'Tab') {                                                    // keep focus inside the open menu (button + menu links)
+        const f = [btn, ...menu.querySelectorAll('a')], i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    });
+    addEventListener('resize', () => { if (innerWidth > 760 && btn.getAttribute('aria-expanded') === 'true') set(false); });
+    const links = document.querySelectorAll('.links a, .menu nav a'), seen = new Map();
+    const mark = () => {
+      let id = null, best = 0; seen.forEach((r, k) => { if (r > best) { best = r; id = k; } });
+      links.forEach(a => a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+    };
+    const so = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0)); mark(); }, { threshold: [0, .25, .5, .75, 1], rootMargin: '-20% 0px -40% 0px' });
+    ['sherbimet', 'dyno', 'procesi', 'kontakt'].forEach(id => { const s = $(id); if (s) so.observe(s); });
   }
 
   // 6–7 s: cross-dissolve into the homepage
