@@ -91,6 +91,49 @@ function radial(size, stops, cy = .5) {
 }
 
 // final resting framing = the homepage hero (car sits right of the copy on desktop, above it on portrait)
+/* ---------- garage: cars that drive across the page between the sections ---------- */
+const WHEEL_RE = /wheel|tire|tyre|rim\b|felge|rad_/i, NOT_WHEEL_RE = /steer|spare|brake|caliper|arch|cover|well/i;
+// put an arbitrary car GLB on the floor at the origin, facing +Z, at a real-world length (metres)
+function fitCar(obj, spec = {}) {
+  const inner = new THREE.Group(); inner.add(obj); obj.rotation.y = (spec.rotY || 0) * Math.PI / 180;
+  inner.updateMatrixWorld(true);
+  let box = new THREE.Box3().setFromObject(inner), size = box.getSize(new THREE.Vector3());
+  if (size.x > size.z * 1.15) { obj.rotation.y += Math.PI / 2; inner.updateMatrixWorld(true); box.setFromObject(inner); box.getSize(size); }
+  const s = (spec.length || 4.7) / Math.max(size.x, size.z); inner.scale.setScalar(s); inner.updateMatrixWorld(true); box.setFromObject(inner);
+  const c = box.getCenter(new THREE.Vector3()); inner.position.set(-c.x, -box.min.y, -c.z);
+  const holder = new THREE.Group(); holder.add(inner); holder.updateMatrixWorld(true); return holder;
+}
+// gather the spinning wheel meshes into 4 pivots at the hub centres so they can roll (axis = car's lateral X)
+function rigWheels(holder) {
+  holder.updateMatrixWorld(true);
+  const groups = {}, meshes = [];
+  holder.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const named = meshes.filter(m => /^REI_Wheel_/.test(m.name));
+  const list = named.length ? named : meshes.filter(m => WHEEL_RE.test(m.name + ' ' + (m.parent?.name || '')) && !NOT_WHEEL_RE.test(m.name + ' ' + (m.parent?.name || '')));
+  const c = new THREE.Vector3(), b = new THREE.Box3();
+  for (const m of list) {
+    b.setFromObject(m); b.getCenter(c);
+    const key = named.length ? m.name.slice(10, 12) : (c.x > 0 ? 'L' : 'R') + (c.z > 0 ? 'F' : 'B');
+    (groups[key] ||= []).push(m);
+  }
+  const wheels = [];
+  for (const k in groups) {
+    if (!named.length && groups[k].length > 12) continue;                      // too generic a match → leave static
+    const gb = new THREE.Box3(); groups[k].forEach(m => gb.expandByObject(m));
+    const sz = gb.getSize(new THREE.Vector3()); if (sz.y < .25 || sz.y > 1.2) continue;  // not wheel-sized
+    const pivot = new THREE.Object3D(); pivot.position.copy(holder.worldToLocal(gb.getCenter(new THREE.Vector3()))); holder.add(pivot); pivot.updateMatrixWorld(true);
+    groups[k].forEach(m => pivot.attach(m));
+    wheels.push({ pivot, r: sz.y / 2 });
+  }
+  return wheels;
+}
+function tuneMaterials(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+    [].concat(o.material || []).forEach(m => { if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, .4); m.depthWrite = false; } });
+  });
+}
+
 const heroPose = portrait => portrait
   ? { cx: 7.2, cy: 3.0, cz: -11.0, lx: .3, ly: -1.3, lz: -.35, fov: 37 }
   : { cx: 5.0, cy: 1.4, cz: -7.3, lx: 1.15, ly: .7, lz: 1.3, fov: 32 };
@@ -103,7 +146,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x000000, .045);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050505); scene.fog = new THREE.FogExp2(0x050505, .045);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = buildStudio();
   scene.environment = pmrem.fromScene(studio, 0.03).texture; scene.environmentIntensity = 0;
@@ -171,7 +214,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   /* ---------- the GLB ---------- */
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(modelUrl, e => e.total && onProgress?.(e.loaded / e.total));
-  const car = gltf.scene; scene.add(car);
+  const car = gltf.scene; const hero = new THREE.Group(); hero.add(car); scene.add(hero);
   const tail = { uProg: { value: 0 }, uInt: { value: 0 } };
   const parts = { tail: null, exhaust: [] };
   car.traverse(o => {
@@ -214,11 +257,16 @@ export async function init({ canvas, modelUrl, onProgress }) {
     }
   });
 
+  const heroWheels = rigWheels(hero);
+  const garage = [];                     // { spec, holder, wheels, loading }
+  const bmwFile = modelUrl.split('/').pop();
+
   // frame helpers ------------------------------------------------------------------
   const target = new THREE.Vector3(), look = new THREE.Vector3();
   const state = { cx: 0, cy: 0, cz: 0, lx: 0, ly: 0, lz: 0, fov: 30 };
   const setCam = () => { camera.position.set(state.cx, state.cy, state.cz); camera.fov = state.fov; look.set(state.lx, state.ly, state.lz); camera.lookAt(look); camera.updateProjectionMatrix(); };
   const resize = () => {
+    driveFrame = null;
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
     if (mirror) mirror.getRenderTarget().setSize(w * renderer.getPixelRatio() * .5, h * renderer.getPixelRatio() * .5);
     if (heroOn) { base = heroPose(w / h < .9); Object.assign(state, base); }
@@ -238,7 +286,7 @@ export async function init({ canvas, modelUrl, onProgress }) {
   function buildTimeline({ logo, onProgress: tick, onDone }) {
     const portrait = innerWidth / innerHeight < .9;
     const k = portrait ? 1.7 : 1;                      // pull back on narrow screens so the full rear stays in frame
-    const hero = heroPose(portrait);
+    const heroP = heroPose(portrait);
     Object.assign(state, { cx: 1.2 * k, cy: 1.2, cz: -(7.6 * k), lx: 0, ly: .75, lz: -1, fov: 28 });
     renderer.toneMappingExposure = 1; scene.environmentIntensity = 0;
     const t = gsap.timeline({ paused: true, defaults: { ease: 'none' }, onUpdate: () => tick?.(t.time()), onComplete: onDone });
@@ -260,7 +308,8 @@ export async function init({ canvas, modelUrl, onProgress }) {
      .to(state, { cx: portrait ? -1.5 : -1.9, cy: portrait ? .64 : .76, cz: -(portrait ? 8.4 : 4.9), lx: 0, ly: portrait ? .6 : .68, lz: -2.3, fov: portrait ? 32 : 28, duration: 1.05, ease: 'power3.inOut' }, 3.4)
      .to(state, { cx: portrait ? 1.1 : 1.45, cy: portrait ? .66 : .8, duration: .75, ease: 'power2.inOut' }, 4.5)
     // 5.3–7s: rise and pull back into the homepage hero framing — no cut, the car stays live behind the page
-     .to(state, { ...hero, duration: 1.7, ease: 'power2.inOut' }, 5.3);
+     .to(state, { ...heroP, duration: 1.7, ease: 'power2.inOut' }, 5.3)
+     .to(backdrop.material, { opacity: 0, duration: 1.5, ease: 'power2.inOut' }, 5.4);
     if (logo) {
       // logo forged by the big backfire: appears white-hot, cools to steel, then makes way for the page
       t.set(logo.h, { '--hot': 1 }, 0)
@@ -274,23 +323,77 @@ export async function init({ canvas, modelUrl, onProgress }) {
     return t;
   }
 
-  /* ---------- live hero (after the intro): slow orbit, cursor parallax, scroll dolly; ~30 fps, paused off-screen ---------- */
+  /* ---------- live page (after the intro) ----------
+     hero: slow orbit, cursor parallax, scroll dolly (~30 fps)
+     drive: between sections the page opens a window onto the studio and a car from the garage drives across it, its
+            position tied to scroll (wheels roll, reflection on the wet floor); each window shows the next car
+     off: an opaque section covers the canvas → nothing is rendered */
   let heroOn = false, paused = false, lastF = 0, base = null;
   const ptr = { x: 0, y: 0, tx: 0, ty: 0 }; let scrollP = 0;
-  function heroLoop(now) {
-    if (disposed || !heroOn) return; raf = requestAnimationFrame(heroLoop);
-    if (paused || now - lastF < 33) return; lastF = now;
+  let view = { mode: 'hero' }, driveP = null, driveFrame = null;
+  const _cs = new THREE.Vector3();
+  function placeCar(holder, x, z, rotY) {
+    holder.position.set(x, 0, z); holder.rotation.y = rotY;
+    contact.position.set(x, .012, z); contact.rotation.z = rotY;
+    key.position.set(x - 4, 9, z - 5); key.target.position.set(x, 0, z - .5); key.target.updateMatrixWorld();
+  }
+  function showOnly(h) { hero.visible = h === hero; garage.forEach(g => g.holder && (g.holder.visible = g.holder === h)); contact.visible = !!h; }
+  function heroFrame(now) {
     ptr.x += (ptr.tx - ptr.x) * .07; ptr.y += (ptr.ty - ptr.y) * .07;
     const s = now / 1000 - heroT0, orbit = Math.sin(s * .16) * .35;
+    showOnly(hero); placeCar(hero, 0, 0, 0); scene.fog.density = .045; heroWheels.forEach(w => (w.pivot.rotation.x = 0));
     state.cx = base.cx + orbit + ptr.x * .45; state.cy = base.cy + ptr.y * .18 + scrollP * .5;
     state.cz = base.cz + Math.cos(s * .16) * .2 - scrollP * 1.4; state.lx = base.lx; state.ly = base.ly; state.lz = base.lz; state.fov = base.fov;
+  }
+  // side-on tracking shot: camera on the car's +X side, car travels along Z (screen-horizontal)
+  function driveSetup() {
+    const portrait = innerWidth / innerHeight < .9, fov = portrait ? 34 : 26, t = Math.tan(fov * Math.PI / 360), asp = innerWidth / innerHeight;
+    const D = Math.max(10, (portrait ? 2.9 : 3.8) / (t * asp)), halfW = D * t * asp;
+    return { fov, D, edge: (halfW + 3) / .8 };
+  }
+  function driveFrameRender() {
+    const g = garage[view.lane % Math.max(1, garage.length)]; if (!g) return false;
+    if (!g.holder) { loadCar(g); return false; }
+    const f = driveFrame ||= driveSetup();
+    const target = view.p; if (driveP === null || Math.abs(target - driveP) > .6) driveP = target;
+    driveP += (target - driveP) * .14;
+    const x = driveP * 2 - 1, k = .55 * x + .45 * x * x * x;       // eases through the middle of the window
+    const dir = view.lane % 2 ? -1 : 1;                              // alternate left→right / right→left
+    const z = -dir * k * f.edge;                                    // screen-right = -Z from this side
+    const rotY = dir > 0 ? Math.PI : 0;                              // nose points the way it travels
+    showOnly(g.holder); placeCar(g.holder, 0, z, rotY); scene.fog.density = .045 * Math.min(1, 10 / f.D);
+    const prevZ = g.lastZ ?? z; g.lastZ = z; const dist = Math.abs(z - prevZ) * Math.sign((z - prevZ) * (rotY ? -1 : 1));
+    g.wheels.forEach(w => (w.pivot.rotation.x += dist / w.r));
+    state.cx = f.D; state.cy = 1.05; state.cz = z * .2; state.lx = 0; state.ly = .62; state.lz = z * .2; state.fov = f.fov;
+    return true;
+  }
+  function liveLoop(now) {
+    if (disposed || !heroOn) return; raf = requestAnimationFrame(liveLoop);
+    if (paused || view.mode === 'off') return;
+    const drive = view.mode === 'drive';
+    if (now - lastF < (drive ? 15 : 33)) return; lastF = now;
+    if (drive) { if (!driveFrameRender()) { showOnly(null); } }
+    else heroFrame(now);
     render();
   }
   let heroT0 = 0;
   function enterHero() {
     if (heroOn || disposed) return; heroOn = true; base = heroPose(innerWidth / innerHeight < .9); Object.assign(state, base);
-    tail.uInt.value = 14; tail.uProg.value = 1; scene.environmentIntensity = 1; key.intensity = 1.1; rimL.intensity = .6; backdrop.material.opacity = 1; blade.i.value = 0;
-    cancelAnimationFrame(raf); heroT0 = performance.now() / 1000; raf = requestAnimationFrame(heroLoop);
+    tail.uInt.value = 14; tail.uProg.value = 1; scene.environmentIntensity = 1; key.intensity = 1.1; rimL.intensity = .6; backdrop.material.opacity = 0; blade.i.value = 0;
+    cancelAnimationFrame(raf); heroT0 = performance.now() / 1000; raf = requestAnimationFrame(liveLoop);
+  }
+  // garage: GLBs listed in assets/models/garage.json; the intro's BMW is reused, anything else loads when its window approaches
+  async function loadCar(g) {
+    if (g.holder || g.loading) return g.loading; const base = modelUrl.slice(0, modelUrl.lastIndexOf('/') + 1);
+    g.loading = (async () => {
+      if (g.spec.file === bmwFile) { g.holder = hero; g.wheels = heroWheels; return; }
+      try {
+        const gl = await loader.loadAsync(base + g.spec.file); tuneMaterials(gl.scene);
+        const h = fitCar(gl.scene, g.spec); h.visible = false; scene.add(h); g.wheels = rigWheels(h); g.holder = h;
+        renderer.compile(scene, camera);
+      } catch (e) { console.warn('garage: could not load', g.spec.file, e); g.holder = hero; g.wheels = heroWheels; }
+    })();
+    return g.loading;
   }
 
   const audio = createAudio();
@@ -300,6 +403,9 @@ export async function init({ canvas, modelUrl, onProgress }) {
     parts, scene, camera, renderer, audio, state, render,
     play(opts) { tl = buildTimeline(opts); loop(); tl.play(0); return tl; },
     enterHero, heroPose,
+    setGarage(list) { garage.length = 0; list.forEach(spec => garage.push({ spec })); },
+    preload(i) { const g = garage[i % Math.max(1, garage.length)]; if (g) loadCar(g); },
+    setView(v) { if (v.mode !== view.mode || v.lane !== view.lane) driveP = null; view = v; if (v.mode === 'hero') scrollP = Math.max(0, Math.min(1, v.s || 0)); },
     setPointer(x, y) { ptr.tx = x; ptr.ty = y; },
     setScroll(p) { scrollP = Math.max(0, Math.min(1, p)); },
     setPaused(p) { paused = p; },

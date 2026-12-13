@@ -19,6 +19,14 @@ const lights=root.listMaterials().find(m=>/Lights1/.test(m.getName()));
 const rearLights=lights.clone().setName('REI_RearLights');
 for(const n of root.listNodes()){const m=n.getMesh();if(!m)continue;
  for(const p of m.listPrimitives()) if(p.getMaterial()===lights && /RearKit/.test(n.getName())) p.setMaterial(rearLights);}
+// 3) keep the spinning wheel parts (tyre+rim, hub, disc; not the caliper) as separate named meshes
+//    REI_Wheel_<FL|FR|RL|RR>_<n> so the site can roll them; every other name is cleared so join() merges by material
+const WHEEL={'3DWheel Front L':'FL','3DWheel Front R':'FR','3DWheel Rear L':'RL','3DWheel Rear R':'RR'};
+const wheelOf=n=>{for(let p=n;p;p=p.getParentNode()) if(WHEEL[p.getName()]) return WHEEL[p.getName()];return null;};
+const cnt={};
+for(const n of root.listNodes()){const m=n.getMesh();if(!m)continue;const w=wheelOf(n);
+ if(w && !/Brake/.test(n.getName())){const id=`REI_Wheel_${w}_${cnt[w]=(cnt[w]||0)+1}`;n.setName(id);m.setName(id);}
+ else {n.setName('');m.setName('');}}
 await doc.transform(
  flatten(),
  prune(),
@@ -26,7 +34,7 @@ await doc.transform(
 const out=process.argv[3]||'bmw-m4-gt3.glb';
 // keep raw (unjoined) variant for inspection renders
 await doc.transform(
- join({keepMeshes:false,keepNamed:false}),
+ join({keepMeshes:false,keepNamed:true}),
  textureCompress({encoder:sharp,targetFormat:'webp',resize:[1024,1024],quality:82}),
  quantize({quantizePosition:14,quantizeNormal:10,quantizeTexcoord:12}),
  meshopt({encoder:MeshoptEncoder,level:'high'}),

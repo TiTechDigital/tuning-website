@@ -35,15 +35,45 @@
     setTimeout(() => intro.classList.add('done'), 1000);
   }
 
-  // the live 3D hero: cursor parallax, scroll dolly, paused when off-screen or the tab is hidden
+  // the live 3D page: hero (cursor parallax, scroll dolly) and the garage windows where a car drives across as you scroll;
+  // nothing renders while an opaque section covers the canvas or the tab is hidden
   function liveHero() {
-    const hero = document.querySelector('.hero');
-    let onScreen = true;
-    const sync = () => ctl.setPaused(!onScreen || document.hidden);
-    new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); }, { threshold: 0 }).observe(hero);
-    document.addEventListener('visibilitychange', sync);
-    addEventListener('scroll', () => ctl.setScroll(scrollY / innerHeight), { passive: true });
+    const hero = document.querySelector('.hero'), lanes = [...document.querySelectorAll('.lane')];
+    let queued = false;
+    const update = () => {
+      queued = false; const vh = innerHeight;
+      if (document.hidden) return ctl.setPaused(true); ctl.setPaused(false);
+      const hr = hero.getBoundingClientRect(), heroVis = Math.max(0, Math.min(hr.bottom, vh) - Math.max(hr.top, 0));
+      let best = null, bestVis = 0;
+      lanes.forEach((el, i) => {
+        const r = el.getBoundingClientRect(), vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+        const p = Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh)));
+        el.style.setProperty('--p', p.toFixed(4)); el.style.setProperty('--o', Math.max(0, 1 - Math.abs(p - .5) * 3.2).toFixed(3));
+        if (vis > bestVis) { bestVis = vis; best = { i, p }; }
+        if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(+el.dataset.lane);       // fetch the next car before its window opens
+      });
+      if (heroVis > 0 && heroVis >= bestVis) ctl.setView({ mode: 'hero', s: -hr.top / vh });
+      else if (best) ctl.setView({ mode: 'drive', lane: +lanes[best.i].dataset.lane, p: best.p });
+      else ctl.setView({ mode: 'off' });
+    };
+    const q = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    addEventListener('scroll', q, { passive: true }); addEventListener('resize', q); document.addEventListener('visibilitychange', q);
+    update();
     if (matchMedia('(pointer:fine)').matches) addEventListener('pointermove', e => ctl.setPointer(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)), { passive: true });
+  }
+
+  // garage list (assets/models/garage.json) → captions + the 3D module; the windows only exist when the 3D page is live
+  async function setupGarage(c) {
+    try {
+      const cars = ((await (await fetch('assets/models/garage.json', { cache: 'no-cache' })).json()).cars || []).filter(x => x && x.file);
+      if (!cars.length) return;
+      c.setGarage(cars);
+      document.querySelectorAll('.lane').forEach(el => {
+        const car = cars[+el.dataset.lane % cars.length];
+        el.querySelector('.lane-name').textContent = car.name || ''; el.querySelector('.lane-tag').textContent = car.tag || '';
+      });
+      document.body.classList.add('drive');
+    } catch (e) { console.warn('garage unavailable', e); }
   }
 
   // high-quality still (rendered from the same GLB) + the same logo reveal, no WebGL needed
@@ -60,7 +90,7 @@
       const mod = await import('./assets/js/intro3d.js');
       const c = await mod.init({ canvas, modelUrl: 'assets/models/bmw-m4-gt3.glb', onProgress: p => bar.style.setProperty('--p', Math.max(.05, p)) });
       if (finished || intro.classList.contains('fallback')) return c.dispose();
-      clearTimeout(timer); ctl = c; intro.classList.add('live'); stage.classList.add('live');
+      clearTimeout(timer); ctl = c; intro.classList.add('live'); stage.classList.add('live'); setupGarage(c);
       if (new URLSearchParams(location.search).has('seek')) { window.__intro = { audio: c.audio, ctl: c, seek: t => c.seek(t, { logo, onProgress: x => intro.classList.toggle('logo-on', x >= 4.75 && x < 6.2) }) }; return; }   // debug: freeze on a frame
       c.play({
         logo,

@@ -1,0 +1,6 @@
+{
+  "_doc": "Cars that drive across the page between the sections, in order (the list repeats if there are more windows than cars). file = GLB in this folder; length = real length in metres (the model is scaled to it); rotY = degrees to turn the model so its nose points forward (try 0, 90, 180, -90); name/tag = caption.",
+  "cars": [
+    { "file": "bmw-m4-gt3.glb", "name": "BMW M4 GT3 EVO", "tag": "G82 · P58 Twin-Turbo · Race spec" }
+  ]
+}
