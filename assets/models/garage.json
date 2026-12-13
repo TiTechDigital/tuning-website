@@ -1,7 +1,16 @@
 {
   "_doc": "Cars that drive across the page at every section change, in order (the list repeats). file = GLB in this folder (prepare new ones with tools/optimize-car.mjs); length = real length in metres; rotY = degrees, only if a car drives backwards.",
   "cars": [
-    { "file": "mercedes-amg-gt-black-series.glb", "length": 4.75 },
-    { "file": "bmw-m4-gt3.glb" }
+    {
+      "file": "mercedes-amg-gt-black-series.glb",
+      "length": 4.75
+    },
+    {
+      "file": "audi-r8-v10-gt.glb",
+      "length": 4.43
+    },
+    {
+      "file": "bmw-m4-gt3.glb"
+    }
   ]
 }
