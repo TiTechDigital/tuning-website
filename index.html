@@ -63,21 +63,31 @@ addEventListener('pageshow',function(e){if(e.persisted)top()});})();
   <section id="sherbimet" class="section" aria-labelledby="s-h">
     <h2 id="s-h">Çfarë bëjmë</h2>
     <div class="cards">
-      <article class="card"><header><span>Nr. 01</span><span>ECU</span></header>
-        <h3>Remap ECU</h3><p>Software i shkruar për motorin tënd. Më shumë fuqi dhe çift, gaz më i mprehtë, kufijtë e sigurisë të paprekur.</p>
-        <footer><span>Lloji<b>Software</b></span><span>Shënim<b>Pa ndërhyrje mekanike</b></span></footer></article>
-      <article class="card"><header><span>Nr. 02</span><span>STAGE</span></header>
-        <h3>Stage 1, 2, 3</h3><p>Stage 1 vetëm me software. Për 2 dhe 3 shtohen downpipe, intercooler, turbo e injektorë, sipas asaj që kërkon.</p>
-        <footer><span>Lloji<b>Software + pjesë</b></span><span>Shënim<b>Sipas qëllimit</b></span></footer></article>
-      <article class="card"><header><span>Nr. 03</span><span>EXH</span></header>
-        <h3>Shkarkime</h3><p>Sistem shkarkimi dhe zë i kalibruar. Pops në lift-off vetëm nëse i do, dhe aq sa i do.</p>
-        <footer><span>Lloji<b>Pjesë + kalibrim</b></span><span>Shënim<b>Zë sipas dëshirës</b></span></footer></article>
-      <article class="card"><header><span>Nr. 04</span><span>DYNO</span></header>
-        <h3>Dyno</h3><p>Matje para dhe pas në të njëjtat kushte, me fletën e kurbës në dorë.</p>
-        <footer><span>Lloji<b>Matje</b></span><span>Shënim<b>Fletë kurbe përfshirë</b></span></footer></article>
-      <article class="card"><header><span>Nr. 05</span><span>DIAG</span></header>
-        <h3>Diagnostikë</h3><p>Lexim gabimesh, sensorë dhe log-e në rrugë, që një problem i vogël të mos bëhet i shtrenjtë.</p>
-        <footer><span>Lloji<b>Kontroll</b></span><span>Shënim<b>Para çdo kalibrimi</b></span></footer></article>
+      <article class="card c-remap">
+        <h3>Remap ECU</h3>
+        <p>Software i shkruar për motorin tënd, jo një skedar i gatshëm. Ndryshojmë hartat e injektimit, presionin e turbos, avancimin e ndezjes dhe kufizuesin e rrotullimeve. Kufijtë e sigurisë mbeten ku janë.</p>
+        <p class="aside">Rezultati: më shumë fuqi dhe çift, gaz më i mprehtë.</p>
+      </article>
+      <article class="card c-stage">
+        <h3>Stage 1, 2, 3</h3>
+        <table>
+          <tr><th scope="row">Stage 1</th><td>Vetëm software</td></tr>
+          <tr><th scope="row">Stage 2</th><td>Software, downpipe, intercooler</td></tr>
+          <tr><th scope="row">Stage 3</th><td>Software, turbo më i madh, injektorë</td></tr>
+        </table>
+      </article>
+      <article class="card c-exh">
+        <h3>Shkarkime</h3>
+        <p>Sistem shkarkimi dhe zë i kalibruar. Pops në lift-off vetëm nëse i do, dhe aq sa i do.</p>
+      </article>
+      <article class="card c-dyno">
+        <h3>Dyno</h3>
+        <p>Matje para dhe pas në të njëjtat kushte. Merr fletën e kurbës në dorë, jo vetëm një numër.</p>
+      </article>
+      <article class="card c-diag">
+        <h3>Diagnostikë</h3>
+        <p>Lexim gabimesh, sensorë dhe log-e në rrugë, që një problem i vogël të mos bëhet i shtrenjtë.</p>
+      </article>
     </div>
   </section>
 
