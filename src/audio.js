@@ -133,6 +133,7 @@ export function createAudio() {
       try { await ctx.resume(); } catch (_) {}
       if (ctx.state !== 'running') return false;
       await loadSample();
+      if (!sample) return false;                                          // the synthesised engine sounded artificial: play a real recording or nothing
       if (sample) { src = ctx.createBufferSource(); src.buffer = sample; src.connect(bus); src.start(0, Math.min(lastT, sample.duration - .01)); }   // sync to the video clock
       else { try { await startSynth(); } catch (e) { console.warn('engine worklet unavailable', e); return false; } }
       enabled = true; master.gain.setTargetAtTime(.62, ctx.currentTime, .08);

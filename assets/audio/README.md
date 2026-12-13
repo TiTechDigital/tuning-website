@@ -1,5 +1,5 @@
 # Real engine recording (optional, recommended)
-Drop a recording named `rei-engine.mp3` in this folder (build copies it to the site). When present it **replaces** the synthesised engine
+Without this file the intro is silent (the synthesised engine is no longer played). Drop a recording named `rei-engine.mp3` in this folder (build copies it to the site). When present it **replaces** the synthesised engine
 and is started in sync with the intro clock — so cut it to the 7-second timeline:
 
 | time  | what the audio should do                         |

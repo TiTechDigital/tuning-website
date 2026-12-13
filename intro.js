@@ -135,7 +135,9 @@
   // ---- sound: try to start straight away; browsers usually need a gesture, so the first click/tap/key (or the button) turns it on
   const snd = $('sound');
   const paint = on => { snd.classList.toggle('on', on); snd.setAttribute('aria-pressed', on); snd.querySelector('span').textContent = on ? 'Zëri ndezur' : 'Ndiz zërin'; };
-  function setupSound() {
+  // only a real recording is played (assets/audio/rei-engine.mp3); without one the intro stays silent and shows no sound button
+  async function setupSound() {
+    try { const r = await fetch('assets/audio/rei-engine.mp3', { method: 'HEAD' }); if (!r.ok || !/audio|octet/.test(r.headers.get('content-type') || '')) return; } catch (_) { return; }
     snd.hidden = false; paint(false);
     const turnOn = async () => { if (!soundWanted) return false; const ok = await ctl.audio.enable(); paint(ok); if (ok) off(); return ok; };
     const gestures = ['pointerdown', 'keydown', 'touchstart'];
