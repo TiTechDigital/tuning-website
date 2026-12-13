@@ -50,7 +50,14 @@
       lanes.forEach(el => {
         const r = el.getBoundingClientRect(), i = +el.dataset.lane;
         const vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
-        if (vis > bestVis) { bestVis = vis; best = { lane: i, p: Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh))), el }; }
+        // pass progress over the scroll range in which the strip is on screen, clipped to what the page can actually scroll
+        // (so the strip next to the footer still gets a full pass)
+        const y = scrollY, top = r.top + y, maxY = document.documentElement.scrollHeight - vh;
+        const y0 = Math.max(0, top - vh), y1 = Math.min(maxY, top + r.height);
+        const span = el === lanes[lanes.length - 1] && top + r.height > maxY ? .5 : 1;                    // strip by the footer: the car arrives and parks mid-strip
+        const p = y1 > y0 ? span * Math.min(1, Math.max(0, (y - y0) / (y1 - y0))) : .5;
+        const score = vis * (1.2 - Math.abs(p - .5));                   // visible strip whose car is mid-pass wins
+        if (score > bestVis) { bestVis = score; best = { lane: i, p, el }; }
         if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(i);       // fetch the next car before its strip appears
       });
       ctl.setLane(best);
