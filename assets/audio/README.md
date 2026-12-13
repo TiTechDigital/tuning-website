@@ -12,3 +12,9 @@ and is started in sync with the intro clock — so cut it to the 7-second timeli
 | 5.2–6s| idle settles; fade out 6–7s                      |
 
 Use a real recording of the car (phone/mic close to the exhaust, no music/voices). Mono or stereo, 44.1/48 kHz, ~7 s.
+
+## Current file
+`rei-engine.mp3` is assembled from two real recordings, both CC0 (public domain, free for commercial use, no attribution required):
+- 2.05–3.3 s: starter and catch, "Car engine Start Up 02" from OpenGameArt (https://opengameart.org/node/94039, `engine_start_up_01.wav`).
+- 3.1–6.35 s: idle, blip, full rev with crackle and a pop at 4.75 s, from the muted.io "Performance Cars" pack preview (https://muted.io/performance-cars, 37.5–40.75 s).
+Replace it with your own recording of a car you have worked on whenever you have one.
