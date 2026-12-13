@@ -35,31 +35,28 @@
     setTimeout(() => intro.classList.add('done'), 1000);
   }
 
-  // the live 3D page: hero (cursor parallax, scroll dolly) and the garage windows where a car drives across as you scroll;
-  // nothing renders while an opaque section covers the canvas or the tab is hidden
+  // the live 3D page: the hero (static car) and the windows between every section where a car drives across as you scroll.
+  // Each visible transparent band is passed to the 3D module as a screen strip; nothing renders while sections cover the canvas.
   function liveHero() {
     const hero = document.querySelector('.hero'), lanes = [...document.querySelectorAll('.lane')];
     let queued = false;
     const update = () => {
       queued = false; const vh = innerHeight;
-      if (document.hidden) return ctl.setPaused(true); ctl.setPaused(false);
-      const hr = hero.getBoundingClientRect(), heroVis = Math.max(0, Math.min(hr.bottom, vh) - Math.max(hr.top, 0));
-      let best = null, bestVis = 0;
-      lanes.forEach((el, i) => {
-        const r = el.getBoundingClientRect(), vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+      ctl.setPaused(document.hidden); if (document.hidden) return;
+      const regions = [], hr = hero.getBoundingClientRect();
+      if (hr.bottom > 0 && hr.top < vh) regions.push({ kind: 'hero', top: hr.top, bottom: hr.bottom });
+      lanes.forEach(el => {
+        const r = el.getBoundingClientRect(), i = +el.dataset.lane;
         const p = Math.min(1, Math.max(0, (vh - r.top) / (r.height + vh)));
         el.style.setProperty('--p', p.toFixed(4)); el.style.setProperty('--o', Math.max(0, 1 - Math.abs(p - .5) * 3.2).toFixed(3));
-        if (vis > bestVis) { bestVis = vis; best = { i, p }; }
-        if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(+el.dataset.lane);       // fetch the next car before its window opens
+        if (r.bottom > 0 && r.top < vh) regions.push({ kind: 'lane', lane: i, p, top: r.top, bottom: r.bottom });
+        if (r.top < vh * 2.5 && r.bottom > -vh) ctl.preload(i);       // fetch the next car before its window opens
       });
-      if (heroVis > 0 && heroVis >= bestVis) ctl.setView({ mode: 'hero', s: -hr.top / vh });
-      else if (best) ctl.setView({ mode: 'drive', lane: +lanes[best.i].dataset.lane, p: best.p });
-      else ctl.setView({ mode: 'off' });
+      ctl.setRegions(regions);
     };
     const q = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
     addEventListener('scroll', q, { passive: true }); addEventListener('resize', q); document.addEventListener('visibilitychange', q);
     update();
-    if (matchMedia('(pointer:fine)').matches) addEventListener('pointermove', e => ctl.setPointer(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)), { passive: true });
   }
 
   // garage list (assets/models/garage.json) → captions + the 3D module; the windows only exist when the 3D page is live

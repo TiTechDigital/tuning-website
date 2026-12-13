@@ -17,7 +17,7 @@ h1,h2,h3,h4,.brand,.btn,.n,.hud,.gate-logo,.title p{font-family:Oswald,sans-seri
 body.locked main,body.locked .foot{opacity:0}
 main,.foot{transition:opacity 1.1s ease}
 /* garage windows: transparent bands between the opaque sections; a car drives across the 3D canvas behind them */
-.lane{display:none;position:relative;height:160vh;pointer-events:none;--p:0}
+.lane{display:none;position:relative;height:130vh;pointer-events:none;--p:0;background:linear-gradient(var(--bg),rgba(5,5,5,0) 22vh,rgba(5,5,5,0) calc(100% - 22vh),var(--bg))}
 body.drive .lane{display:block}
 .lane-cap{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:0 clamp(18px,6vw,90px) clamp(48px,11vh,120px);opacity:var(--o,0);transform:translateY(calc((var(--p) - .5) * -40px))}
 .lane-no{font:500 11px Oswald,sans-serif;letter-spacing:.4em;text-transform:uppercase;color:var(--red)}
@@ -62,7 +62,7 @@ body.ready .nav{opacity:1;transition:opacity 1s .3s,background .3s}
 @media(max-width:700px){.nav nav a:not(.cta){display:none}}
 
 .hero{position:relative;min-height:100vh;display:flex;align-items:center;padding:120px clamp(18px,6vw,90px) 80px;overflow:hidden}
-.hero-bg{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(5,5,5,.92) 0%,rgba(5,5,5,.72) 32%,rgba(5,5,5,.15) 58%,transparent 75%),linear-gradient(0deg,rgba(5,5,5,1) 0%,transparent 22%)}
+.hero-bg{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(5,5,5,.92) 0%,rgba(5,5,5,.72) 32%,rgba(5,5,5,.15) 58%,transparent 75%),linear-gradient(0deg,rgba(5,5,5,1) 0%,rgba(5,5,5,1) 6%,transparent 34%)}
 @media (max-aspect-ratio:1/1){.hero{align-items:flex-end;padding-top:46vh}.scroll{display:none}.hero-bg{background:linear-gradient(0deg,rgba(5,5,5,.97) 0%,rgba(5,5,5,.85) 42%,rgba(5,5,5,.1) 66%,transparent 80%)}}
 .hero-in{position:relative;max-width:min(640px,52vw)}
 @media (max-aspect-ratio:1/1){.hero-in{max-width:100%}}
